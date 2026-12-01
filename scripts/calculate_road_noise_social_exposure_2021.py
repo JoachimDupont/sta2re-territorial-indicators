@@ -65,22 +65,29 @@ def load_noise(index, sectors):
 
 def build_index(social,index):
  noise,categories=load_noise(index,social)
- sidx=noise.sindex
- geoms=noise.geometry.reset_index(drop=True)
- codes=noise["_code"].to_numpy()
  threshold=INDICES[index]["threshold"]
- high_codes={c["code"] for c in categories if c["lower_db"]>=threshold}
+
+ # Expensive topology unions are performed once per noise class for the whole
+ # Tournai extract, not repeatedly for every sector.
+ class_geometries={}
+ for cat in categories:
+  parts=noise.loc[noise["_code"]==cat["code"],"geometry"]
+  if len(parts):
+   class_geometries[cat["code"]]=unary_union(list(parts))
+  else:
+   class_geometries[cat["code"]]=None
+
+ all_union=unary_union([g for g in class_geometries.values() if g is not None])
+ high_union=unary_union([
+  class_geometries[c["code"]] for c in categories
+  if c["lower_db"]>=threshold and class_geometries.get(c["code"]) is not None
+ ]) if any(c["lower_db"]>=threshold and class_geometries.get(c["code"]) is not None for c in categories) else None
+
  rows=[]
  for _,sector in social.iterrows():
   geom=sector.geometry
   area=float(geom.area)
-  positions=np.asarray(sidx.query(geom,predicate="intersects"),dtype=int)
-  local=geoms.iloc[positions] if len(positions) else geoms.iloc[:0]
-  local_codes=codes[positions] if len(positions) else np.array([],dtype=str)
-  all_union=unary_union(list(local)) if len(local) else None
   all_area=float(geom.intersection(all_union).area) if all_union is not None else 0.0
-  high_geoms=[local.iloc[i] for i,c in enumerate(local_codes) if c in high_codes]
-  high_union=unary_union(high_geoms) if high_geoms else None
   high_area=float(geom.intersection(high_union).area) if high_union is not None else 0.0
   row={"sector_code_2021":str(sector.sector_code_2021),
        "quarter_code_2021":str(sector.sector_code_2021)[:7],
@@ -94,9 +101,8 @@ def build_index(social,index):
   row[f"road_noise_{index}_exposed_share"]=all_area/area if area else 0
   row[f"road_noise_{index}_threshold_share"]=high_area/area if area else 0
   for i,cat in enumerate(categories,1):
-   class_geoms=[local.iloc[j] for j,c in enumerate(local_codes) if c==cat["code"]]
-   class_union=unary_union(class_geoms) if class_geoms else None
-   class_area=float(geom.intersection(class_union).area) if class_union is not None else 0.0
+   class_geom=class_geometries.get(cat["code"])
+   class_area=float(geom.intersection(class_geom).area) if class_geom is not None else 0.0
    row[f"road_noise_{index}_class_{i}_area_km2"]=class_area/1e6
    row[f"road_noise_{index}_class_{i}_label"]=cat["label"]
    row[f"road_noise_{index}_class_{i}_lower_db"]=cat["lower_db"]
