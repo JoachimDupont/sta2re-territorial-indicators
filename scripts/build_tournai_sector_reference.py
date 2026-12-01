@@ -1,5 +1,7 @@
 """Build a Tournai sector-level environmental/social reference table.
 
+The CI workflow also inspects the official Census 2021 S11 source before building.
+
 The environmental indicators are joined from the five existing sector GeoJSONs.
 This step deliberately does not fabricate sector-level age or education data:
 those fields are documented in the QA file until an official compatible source
