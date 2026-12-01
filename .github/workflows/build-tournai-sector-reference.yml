@@ -1,4 +1,4 @@
-name: Build Tournai sector reference table
+name: Build Tournai sector reference table # refresh
 
 on:
   workflow_dispatch:
