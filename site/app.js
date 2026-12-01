@@ -272,9 +272,9 @@ function closeSocial(){
 document.getElementById('social-view-btn').addEventListener('click',openSocial);
 document.getElementById('social-indicator').addEventListener('change',()=>{drawSocial();if(socialFeatures.length)showSocialSector(socialFeatures[0])});
 
-/* Social cross-analysis: ICU and road noise, on independent Census 2021 geography. */
+/* Social cross-analysis across environmental themes, on independent Census 2021 geography. */
 let crossMap=null,crossLayer=null,crossRows=[],crossSummary=[],crossAggregatedFeatures=[];
-const crossCache={icu:null,roadnoise:null,railnoise:null};
+const crossCache={icu:null,roadnoise:null,railnoise:null,flood:null};
 const crossGroups={children_under_10:{label:"Enfants de moins de 10 ans",pop:"children_under_10_population_2021"},older_65_plus:{label:"Personnes de 65 ans et plus",pop:"older_65_plus_population_2021"},low_education:{label:"Faible niveau d’instruction",pop:"low_education_population_2021"}};
 function csvObjects(text){const lines=text.trim().split(/\r?\n/),headers=lines.shift().split(",");return lines.map(line=>{const cells=line.split(",");return Object.fromEntries(headers.map((h,i)=>[h,cells[i]??""]));});}
 function crossTheme(){return document.getElementById('cross-theme').value;}
@@ -334,7 +334,7 @@ async function openCross(){
  setTimeout(()=>crossMap&&crossMap.invalidateSize(),100);
 }
 async function refreshCross(){try{await loadCrossDataset();drawCross();}catch(e){document.getElementById('cross-detail-text').textContent=e.message;}}
-function closeCross(){document.getElementById('icu-social-panel').hidden=true;document.getElementById('icu-social-view-btn').classList.remove('active');document.getElementById('icu-social-view-btn').setAttribute('aria-pressed','false');document.getElementById('map-view-btn').classList.add('active');document.getElementById('map-view-btn').setAttribute('aria-pressed','true');setTimeout(()=>map.invalidateSize(),100);}
+function closeCross(){document.getElementById('icu-social-panel').hidden=true;document.getElementById('icu-social-view-btn').classList.remove('active');document.getElementById('icu-social-view-btn').setAttribute('aria-pressed','false');setTimeout(()=>map.invalidateSize(),100);}
 document.getElementById('icu-social-view-btn').addEventListener('click',openCross);
 document.getElementById('cross-theme').addEventListener('change',()=>{const theme=crossTheme(),noise=theme==='roadnoise'||theme==='railnoise',rail=theme==='railnoise',flood=theme==='flood';document.getElementById('cross-noise-index').disabled=true;const intensity=document.getElementById('cross-intensity');intensity.innerHTML=flood?'<option value="exposed">Tous les niveaux d’aléa</option><option value="medium_high">Aléa moyen ou élevé</option>':noise?'<option value="exposed">Toutes les classes Lden</option><option value="threshold">Au-dessus du seuil (55 dB Lden)</option>':'<option value="exposed">Tous les ICU (intense + très intense)</option><option value="very_intense">ICU très intense</option><option value="intense">ICU intense</option>';document.getElementById('cross-intensity-caption').textContent=flood?'Niveau d’aléa':noise?'Niveau sonore':'Intensité';document.getElementById('cross-heading').textContent=flood?'Vulnérabilité sociale × aléa d’inondation':noise?'Vulnérabilité sociale × bruit '+(rail?'ferroviaire':'routier'):'Vulnérabilité sociale × îlots de chaleur';document.getElementById('cross-intro').textContent=flood?'Estimation de l’exposition des groupes sociaux aux niveaux d’aléa d’inondation cartographiés par le SPW (raster officiel 2 m).':'Estimation de l’exposition des groupes sociaux au bruit '+(rail?'ferroviaire':'des grands axes routiers')+', selon l’indice Lden (jour-soir-nuit), seuil de 55 dB.';refreshCross();});
 document.getElementById('cross-noise-index').addEventListener('change',()=>crossRows.length&&drawCross());
