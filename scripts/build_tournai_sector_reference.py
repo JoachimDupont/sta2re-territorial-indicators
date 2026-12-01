@@ -84,7 +84,8 @@ def main() -> None:
     if "population_total" not in wanted:
         raise ValueError("Base sector layer has no population_total field.")
     result = base[wanted + [base.geometry.name]].copy()
-    # Area must be calculated in a metric projected CRS, not longitude/latitude.\n    result["area_km2"] = result.to_crs("EPSG:31370").geometry.area / 1_000_000
+    # Area must be calculated in a metric projected CRS, not longitude/latitude.
+    result["area_km2"] = result.to_crs("EPSG:31370").geometry.area / 1_000_000
 
     source_counts = {}
     missing_by_source = {}
@@ -99,7 +100,9 @@ def main() -> None:
                 f"Sector mismatch for {prefix}: missing={len(missing)}, extra={len(extra)}. "
                 "Refusing an incomplete environmental crosswalk."
             )
-        if prefix == "fire":\n            continue  # fire layer is the canonical base and already contains its own metrics\n        result = result.merge(source, on="unit_id", how="left", validate="one_to_one")
+        if prefix == "fire":
+            continue  # fire layer is the canonical base and already contains its own metrics
+        result = result.merge(source, on="unit_id", how="left", validate="one_to_one")
 
     # Environmental columns are preserved as supplied; no composite hazard score.
     result = gpd.GeoDataFrame(result, geometry=base.geometry.name, crs=base.crs)
