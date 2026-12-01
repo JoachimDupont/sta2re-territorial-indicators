@@ -158,6 +158,9 @@ function drawRadar(row){
   document.getElementById('radar-values').innerHTML=sorted.map(item=>'<div class="radar-value"><span>'+item.label+'</span><strong>'+fmt(item.value)+' %</strong></div>').join('');
 }
 async function openRadar(){
+  document.getElementById('social-panel').hidden=true;
+  document.getElementById('social-view-btn').classList.remove('active');
+  document.getElementById('social-view-btn').setAttribute('aria-pressed','false');
   document.getElementById('map-workspace').hidden=true;
   document.getElementById('radar-panel').hidden=false;
   document.getElementById('map-view-btn').classList.remove('active');
@@ -179,6 +182,9 @@ async function openRadar(){
   }
 }
 function closeRadar(){
+  document.getElementById('social-panel').hidden=true;
+  document.getElementById('social-view-btn').classList.remove('active');
+  document.getElementById('social-view-btn').setAttribute('aria-pressed','false');
   document.getElementById('radar-panel').hidden=true;
   document.getElementById('map-workspace').hidden=false;
   document.getElementById('radar-view-btn').classList.remove('active');
