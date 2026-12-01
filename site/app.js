@@ -324,7 +324,7 @@ async function openCross(){
  }catch(e){document.getElementById('cross-detail-text').textContent=e.message;}
  setTimeout(()=>crossMap&&crossMap.invalidateSize(),100);
 }
-function closeCross(){document.getElementById('icu-social-panel').hidden=true;document.getElementById('icu-social-view-btn').classList.remove('active');document.getElementById('icu-social-view-btn').setAttribute('aria-pressed','false');document.getElementById('map-workspace').hidden=false;document.getElementById('map-view-btn').classList.add('active');document.getElementById('map-view-btn').setAttribute('aria-pressed','true');setTimeout(()=>map.invalidateSize(),100);}
+function closeCross(){document.getElementById('icu-social-panel').hidden=true;document.getElementById('icu-social-view-btn').classList.remove('active');document.getElementById('icu-social-view-btn').setAttribute('aria-pressed','false');document.getElementById('map-view-btn').classList.add('active');document.getElementById('map-view-btn').setAttribute('aria-pressed','true');setTimeout(()=>map.invalidateSize(),100);}
 document.getElementById('icu-social-view-btn').addEventListener('click',openCross);
 document.getElementById('cross-group').addEventListener('change',()=>crossRows.length&&drawCross());
 document.getElementById('cross-intensity').addEventListener('change',()=>crossRows.length&&drawCross());
