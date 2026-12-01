@@ -124,6 +124,27 @@ def main():
   summaries.append(aggregate(g,"quartier_statistique",q,q))
  summaries.append(aggregate(out,"commune","57081","Tournai"))
  summary=pd.DataFrame(summaries)
+ # Build genuinely dissolved quarter and commune geometries. Keeping each
+ # sector polygon as a MultiPolygon part would leave internal sector borders
+ # visible and make the higher-scale map look unaggregated.
+ from shapely.ops import unary_union
+ aggregate_features=[]
+ for unit_type, group_col in [("quartier_statistique","quarter_code_2021"),("commune",None)]:
+  if group_col:
+   grouped=[(str(key),group) for key,group in social.groupby(group_col,dropna=False)]
+  else:
+   grouped=[("57081",social)]
+  for unit_id,geom_group in grouped:
+   match=summary[(summary.unit_type==unit_type)&(summary.unit_id.astype(str)==unit_id)]
+   if match.empty:
+    raise RuntimeError(f"Résumé absent pour {unit_type} {unit_id}")
+   properties=json.loads(match.iloc[0].to_json())
+   geometry=unary_union(list(geom_group.geometry))
+   aggregate_features.append({"type":"Feature","geometry":mapping(geometry),"properties":properties})
+ aggregate_geojson={"type":"FeatureCollection","name":"icu_social_exposure_tournai_aggregated_2021","features":aggregate_features}
+ (DATA/"icu_social_exposure_tournai_aggregated_2021.geojson").write_text(
+  json.dumps(aggregate_geojson,ensure_ascii=False),encoding="utf-8"
+ )
  # Publish sector and summary tables; leave all source environmental files untouched.
  out.to_csv(DATA/"icu_social_exposure_tournai_sectors_2021.csv",index=False)
  summary.to_csv(DATA/"icu_social_exposure_tournai_summary_2021.csv",index=False)
@@ -136,6 +157,8 @@ def main():
   "raster_pixel_class_counts":pixel_class_counts,
   "census_totals":{label:float(out[f"{label}_population_2021"].sum()) for label in GROUPS},
   "exposed_estimates":{label:float(out[f"{label}_exposed_est"].sum()) for label in GROUPS},
+  "aggregated_geometry_features":int(len(aggregate_features)),
+  "aggregation_geometry_method":"Dissolved sector geometries using shapely unary_union, independently for each Census 2021 statistical quarter and Tournai commune.",
   "method":{
    "spatial_basis":"Official Statbel Census 2021 statistical-sector polygons, EPSG:31370",
    "icu_source":"SPW-AWAC / ISSeP ICU_PRESENCE GeoTIFF, raster updated 2024-11-14",
