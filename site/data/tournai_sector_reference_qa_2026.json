@@ -5,7 +5,7 @@
   "geographic_unit": "secteur_statistique",
   "sector_count": 169,
   "population_total": 69045,
-  "area_total_km2": 2.7355297260878317e-08,
+  "area_total_km2": 215.3461630430512,
   "sources": {
     "icu": "icu_exposure_sectors_2026.geojson",
     "road_noise": "road_noise_tournai_sectors_2026.geojson",
