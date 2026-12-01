@@ -114,32 +114,32 @@ def main():
    (group.icu_share_pct*group.icu_raster_coverage_area_km2).sum()/covered_area
   ) if covered_area else None
   return row
-summaries=[]
-for q,g in out.groupby("quarter_code_2021",dropna=False):
- summaries.append(aggregate(g,"quartier_statistique",q,q))
-summaries.append(aggregate(out,"commune","57081","Tournai"))
-summary=pd.DataFrame(summaries)
-# Publish sector and summary tables; leave all source environmental files untouched.
-out.to_csv(DATA/"icu_social_exposure_tournai_sectors_2021.csv",index=False)
-summary.to_csv(DATA/"icu_social_exposure_tournai_summary_2021.csv",index=False)
-qa={
- "commune_code":"57081","commune_name":"Tournai",
- "social_reference_year":2021,"icu_raster_updated":"2024-11-14",
- "sector_count":int(len(out)),"quarter_count":int(out.quarter_code_2021.nunique()),
- "sector_count_without_raster_pixels":int((out.raster_pixels_covered==0).sum()),
- "census_totals":{label:float(out[f"{label}_population_2021"].sum()) for label in GROUPS},
- "exposed_estimates":{label:float(out[f"{label}_exposed_est"].sum()) for label in GROUPS},
- "method":{
-  "spatial_basis":"Official Statbel Census 2021 statistical-sector polygons, EPSG:31370",
-  "icu_source":"SPW-AWAC / ISSeP ICU_PRESENCE GeoTIFF, raster updated 2024-11-14",
-  "pixel_classes":{"0":"Pas d'ICU","1":"ICU très intense","2":"ICU intense"},
-  "pixel_inclusion":"pixel centre inside each 2021 sector polygon (all_touched=False)",
-  "allocation":"Within each 2021 sector, each social-group count is multiplied by the share of covered ICU raster pixels classified 1 or 2. This assumes a uniform distribution of each group within the sector.",
-  "aggregation":"Sector estimates summed to 2021 statistical quarter and Tournai municipality; percentages use the corresponding Census 2021 group total.",
-  "education":"Low education = NONE + ISCED11_1 + ISCED11_2; unknown and not-applicable categories excluded.",
-  "caveats":"Estimates, not individual geolocations. The raster has approximately 83.5 m pixels. Sector without geometry is not included in spatial estimates. No 2026 environmental sector reference was modified."
+ summaries=[]
+ for q,g in out.groupby("quarter_code_2021",dropna=False):
+  summaries.append(aggregate(g,"quartier_statistique",q,q))
+ summaries.append(aggregate(out,"commune","57081","Tournai"))
+ summary=pd.DataFrame(summaries)
+ # Publish sector and summary tables; leave all source environmental files untouched.
+ out.to_csv(DATA/"icu_social_exposure_tournai_sectors_2021.csv",index=False)
+ summary.to_csv(DATA/"icu_social_exposure_tournai_summary_2021.csv",index=False)
+ qa={
+  "commune_code":"57081","commune_name":"Tournai",
+  "social_reference_year":2021,"icu_raster_updated":"2024-11-14",
+  "sector_count":int(len(out)),"quarter_count":int(out.quarter_code_2021.nunique()),
+  "sector_count_without_raster_pixels":int((out.raster_pixels_covered==0).sum()),
+  "census_totals":{label:float(out[f"{label}_population_2021"].sum()) for label in GROUPS},
+  "exposed_estimates":{label:float(out[f"{label}_exposed_est"].sum()) for label in GROUPS},
+  "method":{
+   "spatial_basis":"Official Statbel Census 2021 statistical-sector polygons, EPSG:31370",
+   "icu_source":"SPW-AWAC / ISSeP ICU_PRESENCE GeoTIFF, raster updated 2024-11-14",
+   "pixel_classes":{"0":"Pas d'ICU","1":"ICU très intense","2":"ICU intense"},
+   "pixel_inclusion":"pixel centre inside each 2021 sector polygon (all_touched=False)",
+   "allocation":"Within each 2021 sector, each social-group count is multiplied by the share of covered ICU raster pixels classified 1 or 2. This assumes a uniform distribution of each group within the sector.",
+   "aggregation":"Sector estimates summed to 2021 statistical quarter and Tournai municipality; percentages use the corresponding Census 2021 group total.",
+   "education":"Low education = NONE + ISCED11_1 + ISCED11_2; unknown and not-applicable categories excluded.",
+   "caveats":"Estimates, not individual geolocations. The raster has approximately 83.5 m pixels. Sector without geometry is not included in spatial estimates. No 2026 environmental sector reference was modified."
+  }
  }
-}
-(DATA/"icu_social_exposure_tournai_qa_2021.json").write_text(json.dumps(qa,ensure_ascii=False,indent=2),encoding="utf-8")
-print(json.dumps({"qa":qa,"summary":summary.round(2).to_dict(orient="records")},ensure_ascii=False,indent=2))
-if __name__=="__main__": main()
+ (DATA/"icu_social_exposure_tournai_qa_2021.json").write_text(json.dumps(qa,ensure_ascii=False,indent=2),encoding="utf-8")
+ print(json.dumps({"qa":qa,"summary":summary.round(2).to_dict(orient="records")},ensure_ascii=False,indent=2))
+ if __name__=="__main__": main()
