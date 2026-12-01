@@ -136,9 +136,10 @@ def main() -> None:
                 "note": "WalStat age groups are identified at statistical-quarter level; use only as an explicitly coarser fallback.",
             },
             "educational_attainment": {
-                "status": "sector_level_source_not_yet_verified",
-                "reference": "Census 2021",
-                "note": "Do not infer sector values from commune or province distributions.",
+                "status": "official_sector_level_dataset_verified_not_yet_joined",
+                "reference": "Statbel Census 2021, Population by statistical sector of residence, sex and educational attainment (S11)",
+                "download": "https://statbel.fgov.be/sites/default/files/files/opendata/TF_CENSUS_2021/TF_CENSUS_2021_S11.zip",
+                "note": "Sector-level data exists; ingestion and harmonisation with the 2026 sector geography remain to be implemented.",
             },
         },
         "method": (
