@@ -142,4 +142,4 @@ def main():
  }
  (DATA/"icu_social_exposure_tournai_qa_2021.json").write_text(json.dumps(qa,ensure_ascii=False,indent=2),encoding="utf-8")
  print(json.dumps({"qa":qa,"summary":summary.round(2).to_dict(orient="records")},ensure_ascii=False,indent=2))
- if __name__=="__main__": main()
+if __name__=="__main__": main()
