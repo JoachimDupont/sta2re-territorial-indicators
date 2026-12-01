@@ -84,7 +84,7 @@ def main() -> None:
     if "population_total" not in wanted:
         raise ValueError("Base sector layer has no population_total field.")
     result = base[wanted + [base.geometry.name]].copy()
-    result["area_km2"] = result.geometry.area / 1_000_000
+    # Area must be calculated in a metric projected CRS, not longitude/latitude.\n    result["area_km2"] = result.to_crs("EPSG:31370").geometry.area / 1_000_000
 
     source_counts = {}
     missing_by_source = {}
