@@ -22,6 +22,8 @@
     "older_65_plus": 9158.301059871228,
     "low_education": 13581.962723809695
   },
+  "aggregated_geometry_features": 63,
+  "aggregation_geometry_method": "Dissolved sector geometries using shapely unary_union, independently for each Census 2021 statistical quarter and Tournai commune.",
   "method": {
     "spatial_basis": "Official Statbel Census 2021 statistical-sector polygons, EPSG:31370",
     "icu_source": "SPW-AWAC / ISSeP ICU_PRESENCE GeoTIFF, raster updated 2024-11-14",
