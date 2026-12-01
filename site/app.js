@@ -293,7 +293,7 @@ document.getElementById('social-indicator').addEventListener('change',()=>{drawS
 
 /* Social cross-analysis: ICU and road noise, on independent Census 2021 geography. */
 let crossMap=null,crossLayer=null,crossRows=[],crossSummary=[],crossAggregatedFeatures=[];
-const crossCache={icu:null,roadnoise:null};
+const crossCache={icu:null,roadnoise:null,railnoise:null};
 const crossGroups={children_under_10:{label:"Enfants de moins de 10 ans",pop:"children_under_10_population_2021"},older_65_plus:{label:"Personnes de 65 ans et plus",pop:"older_65_plus_population_2021"},low_education:{label:"Faible niveau d’instruction",pop:"low_education_population_2021"}};
 function csvObjects(text){const lines=text.trim().split(/\r?\n/),headers=lines.shift().split(",");return lines.map(line=>{const cells=line.split(",");return Object.fromEntries(headers.map((h,i)=>[h,cells[i]??""]));});}
 function crossTheme(){return document.getElementById('cross-theme').value;}
@@ -311,7 +311,7 @@ function showCrossUnit(p){
  document.getElementById('cross-detail-text').textContent=crossGroups[f.g].label+' · '+label+' · Census 2021';
  let details='<div class="social-selected">'+socialFmt(v.pct)+' %</div><div class="detail-row"><span>Population du groupe</span><strong>'+socialNum(v.pop)+'</strong></div><div class="detail-row"><span>Exposée estimée</span><strong>'+socialNum(v.ex)+'</strong></div>';
  if(theme==='icu')details+='<div class="detail-row"><span>ICU très intense</span><strong>'+socialNum(p[f.g+'_very_intense_exposed_est'])+'</strong></div><div class="detail-row"><span>ICU intense</span><strong>'+socialNum(p[f.g+'_intense_exposed_est'])+'</strong></div><div class="detail-row"><span>Part de pixels ICU</span><strong>'+socialFmt(p.icu_share_pct)+' %</strong></div>';
- else {const prefix='road_noise_'+index+'_';details+='<div class="detail-row"><span>Indice sonore</span><strong>'+(index==='lden'?'Lden':'Lnight')+'</strong></div><div class="detail-row"><span>Seuil de référence</span><strong>≥ '+(index==='lden'?'55':'50')+' dB</strong></div><div class="detail-row"><span>Part du secteur au-dessus du seuil</span><strong>'+socialFmt(p[prefix+'threshold_pct'])+' %</strong></div><div class="detail-row"><span>Surface exposée</span><strong>'+socialFmt(p[prefix+'area_exposed_km2'])+' km²</strong></div>';}
+ else {const prefix=(theme==='railnoise'?'rail_noise_':'road_noise_')+index+'_';details+='<div class="detail-row"><span>Indice sonore</span><strong>'+(index==='lden'?'Lden':'Lnight')+'</strong></div><div class="detail-row"><span>Seuil de référence</span><strong>≥ '+(index==='lden'?'55':'50')+' dB</strong></div><div class="detail-row"><span>Part du secteur au-dessus du seuil</span><strong>'+socialFmt(p[prefix+'threshold_pct'])+' %</strong></div><div class="detail-row"><span>Surface exposée</span><strong>'+socialFmt(p[prefix+'area_exposed_km2'])+' km²</strong></div>';}
  document.getElementById('cross-sector-detail').innerHTML=details;
 }
 function drawCrossSummary(){
@@ -327,16 +327,16 @@ function drawCross(){
  const rows=crossRowsForScale(),totalPop=rows.reduce((s,r)=>s+(Number(r[f.pop])||0),0),totalEx=rows.reduce((s,r)=>s+(Number(r[f.exposed])||0),0);
  document.getElementById('cross-pop').textContent=socialNum(totalPop);document.getElementById('cross-exposed').textContent=socialNum(totalEx);document.getElementById('cross-pct').textContent=socialFmt(totalPop?100*totalEx/totalPop:0)+' %';document.getElementById('cross-sectors').textContent=socialNum(rows.length);
  document.querySelector('#cross-sectors').previousElementSibling.textContent=crossScaleType()==='secteur_statistique'?'Secteurs avec données':crossScaleType()==='quartier_statistique'?'Quartiers avec données':'Unités avec données';
- document.getElementById('icu-social-map').setAttribute('aria-label','Carte du croisement vulnérabilité sociale et '+(theme==='icu'?'ICU':'bruit routier')+' à l’échelle '+crossScaleType());
+ document.getElementById('icu-social-map').setAttribute('aria-label','Carte du croisement vulnérabilité sociale et '+(theme==='icu'?'ICU':theme==='railnoise'?'bruit ferroviaire':'bruit routier')+' à l’échelle '+crossScaleType());
  drawCrossSummary();if(features.length)showCrossUnit(features[0].properties||{});
 }
 async function loadCrossDataset(){
  const theme=crossTheme();
  if(!crossCache[theme]){
-  const base=theme==='icu'?'icu_social_exposure_tournai':'road_noise_social_exposure_tournai';
+  const base=theme==='icu'?'icu_social_exposure_tournai':theme==='railnoise'?'rail_noise_social_exposure_tournai':'road_noise_social_exposure_tournai';
   const suffix=theme==='icu'?'2021':'2021';
   const [a,b,c]=await Promise.all([fetch('data/'+base+'_sectors_'+suffix+'.csv'),fetch('data/'+base+'_summary_'+suffix+'.csv'),fetch('data/'+base+'_aggregated_'+suffix+'.geojson')]);
-  if(!a.ok||!b.ok||!c.ok)throw Error('Fichiers du croisement '+(theme==='icu'?'ICU':'bruit routier')+' × social indisponibles.');
+  if(!a.ok||!b.ok||!c.ok)throw Error('Fichiers du croisement '+(theme==='icu'?'ICU':theme==='railnoise'?'bruit ferroviaire':'bruit routier')+' × social indisponibles.');
   crossCache[theme]={rows:csvObjects(await a.text()),summary:csvObjects(await b.text()),features:(await c.json()).features||[]};
  }
  crossRows=crossCache[theme].rows;crossSummary=crossCache[theme].summary;crossAggregatedFeatures=crossCache[theme].features;
@@ -355,7 +355,7 @@ async function openCross(){
 async function refreshCross(){try{await loadCrossDataset();drawCross();}catch(e){document.getElementById('cross-detail-text').textContent=e.message;}}
 function closeCross(){document.getElementById('icu-social-panel').hidden=true;document.getElementById('icu-social-view-btn').classList.remove('active');document.getElementById('icu-social-view-btn').setAttribute('aria-pressed','false');document.getElementById('map-view-btn').classList.add('active');document.getElementById('map-view-btn').setAttribute('aria-pressed','true');setTimeout(()=>map.invalidateSize(),100);}
 document.getElementById('icu-social-view-btn').addEventListener('click',openCross);
-document.getElementById('cross-theme').addEventListener('change',()=>{const road=crossTheme()==='roadnoise';document.getElementById('cross-noise-index').disabled=true;const intensity=document.getElementById('cross-intensity');intensity.innerHTML=road?'<option value="exposed">Toutes les classes Lden</option><option value="threshold">Au-dessus du seuil (55 dB Lden)</option>':'<option value="exposed">Tous les ICU (intense + très intense)</option><option value="very_intense">ICU très intense</option><option value="intense">ICU intense</option>';document.getElementById('cross-intensity-caption').textContent=road?'Niveau sonore':'Intensité';document.getElementById('cross-heading').textContent=road?'Vulnérabilité sociale × bruit routier':'Vulnérabilité sociale × îlots de chaleur';document.getElementById('cross-intro').textContent=road?'Estimation de l’exposition des groupes sociaux au bruit des grands axes routiers, selon l’indice Lden (jour-soir-nuit), seuil de 55 dB.':'Croisement des estimations ICU avec les groupes sociaux du Census 2021, sur les secteurs statistiques 2021.';refreshCross();});
+document.getElementById('cross-theme').addEventListener('change',()=>{const theme=crossTheme(),noise=theme!=='icu',rail=theme==='railnoise';document.getElementById('cross-noise-index').disabled=true;const intensity=document.getElementById('cross-intensity');intensity.innerHTML=noise?'<option value="exposed">Toutes les classes Lden</option><option value="threshold">Au-dessus du seuil (55 dB Lden)</option>':'<option value="exposed">Tous les ICU (intense + très intense)</option><option value="very_intense">ICU très intense</option><option value="intense">ICU intense</option>';document.getElementById('cross-intensity-caption').textContent=noise?'Niveau sonore':'Intensité';document.getElementById('cross-heading').textContent=noise?'Vulnérabilité sociale × bruit '+(rail?'ferroviaire':'routier'):'Vulnérabilité sociale × îlots de chaleur';document.getElementById('cross-intro').textContent=noise?'Estimation de l’exposition des groupes sociaux au bruit '+(rail?'ferroviaire':'des grands axes routiers')+', selon l’indice Lden (jour-soir-nuit), seuil de 55 dB.':'Croisement des estimations ICU avec les groupes sociaux du Census 2021, sur les secteurs statistiques 2021.';refreshCross();});
 document.getElementById('cross-noise-index').addEventListener('change',()=>crossRows.length&&drawCross());
 document.getElementById('cross-group').addEventListener('change',()=>crossRows.length&&drawCross());
 document.getElementById('cross-intensity').addEventListener('change',()=>crossRows.length&&drawCross());
