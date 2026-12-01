@@ -55,8 +55,8 @@ def main():
  if qcol:
   social["quarter_code_2021"]=social[qcol].astype(str)
  else:
-  # Official Statbel sector code hierarchy: municipality + district letter.
-  social["quarter_code_2021"]=social["sector_code_2021"].astype(str).str[:6]
+  # Official Statbel sector code hierarchy: municipality + district letter + quarter digit.
+  social["quarter_code_2021"]=social["sector_code_2021"].astype(str).str[:7]
  if social["quarter_code_2021"].isna().any(): raise RuntimeError("Codes quartiers 2021 manquants.")
  raw=download(RASTER_URL); z=zipfile.ZipFile(io.BytesIO(raw))
  tifs=[n for n in z.namelist() if n.lower().endswith((".tif",".tiff"))]
@@ -132,6 +132,8 @@ def main():
   "social_reference_year":2021,"icu_raster_updated":"2024-11-14",
   "sector_count":int(len(out)),"quarter_count":int(out.quarter_code_2021.nunique()),
   "sector_count_without_raster_pixels":int((out.raster_pixels_covered==0).sum()),
+  "raster_member":raster_member,
+  "raster_pixel_class_counts":pixel_class_counts,
   "census_totals":{label:float(out[f"{label}_population_2021"].sum()) for label in GROUPS},
   "exposed_estimates":{label:float(out[f"{label}_exposed_est"].sum()) for label in GROUPS},
   "method":{
