@@ -99,8 +99,6 @@ def main() -> None:
                 f"Sector mismatch for {prefix}: missing={len(missing)}, extra={len(extra)}. "
                 "Refusing an incomplete environmental crosswalk."
             )
-        if prefix == "fire":
-            continue  # already used as the geometry/population base
         result = result.merge(source, on="unit_id", how="left", validate="one_to_one")
 
     # Environmental columns are preserved as supplied; no composite hazard score.
