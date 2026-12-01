@@ -1,0 +1,21 @@
+{
+  "commune_code": "57081",
+  "reference_year": 2021,
+  "sector_count_census": 172,
+  "sector_count_with_geometry": 171,
+  "sector_codes_without_geometry": [
+    "57081ZZZZ"
+  ],
+  "age_source_rows": 5785,
+  "education_source_rows": 2883,
+  "under_10_total": 6268,
+  "age_65_plus_total": 14450,
+  "education_low_total": 21106,
+  "education_medium_total": 17533,
+  "education_high_total": 15750,
+  "education_unknown_total": 4383,
+  "education_not_applicable_total": 10023,
+  "geometry_sector_field": "cd_sector",
+  "geometry_commune_field": "cd_munty_refnis",
+  "note": "Couche sociale Census 2021 autonome. Aucun jointure avec les secteurs environnementaux 2026. Le CSV conserve tous les secteurs recensés; la carte ne contient que les secteurs disposant d’un polygone officiel."
+}
