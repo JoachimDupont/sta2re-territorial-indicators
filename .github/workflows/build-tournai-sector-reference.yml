@@ -39,7 +39,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data/tournai_sector_reference_2026.geojson site/data/tournai_sector_reference_2026.csv site/data/tournai_sector_reference_qa_2026.json
+          git add site/data/tournai_sector_reference_2026.geojson site/data/tournai_sector_reference_2026.csv site/data/tournai_sector_reference_qa_2026.json site/data/census_2021_sector_source_inspection.json
           if ! git diff --cached --quiet; then
             git commit -m "Build Tournai sector-level environmental reference table [skip ci]"
             git pull --rebase origin main
@@ -52,6 +52,6 @@ jobs:
           path: |
             site/data/tournai_sector_reference_2026.geojson
             site/data/tournai_sector_reference_2026.csv
-            site/data/tournai_sector_reference_qa_2026.json
+            site/data/tournai_sector_reference_qa_2026.json\n            site/data/census_2021_sector_source_inspection.json
           if-no-files-found: error
           retention-days: 30
