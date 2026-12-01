@@ -5,16 +5,16 @@
   "icu_raster_updated": "2024-11-14",
   "sector_count": 171,
   "quarter_count": 20,
-  "sector_count_without_raster_pixels": 4,
+  "sector_count_without_raster_pixels": 0,
   "census_totals": {
     "children_under_10": 6266.0,
     "older_65_plus": 14450.0,
     "low_education": 21103.0
   },
   "exposed_estimates": {
-    "children_under_10": 5778.3423094196405,
-    "older_65_plus": 13363.359410988458,
-    "low_education": 19224.864371366613
+    "children_under_10": 3653.4911993177284,
+    "older_65_plus": 9158.301059871228,
+    "low_education": 13581.962723809695
   },
   "method": {
     "spatial_basis": "Official Statbel Census 2021 statistical-sector polygons, EPSG:31370",
