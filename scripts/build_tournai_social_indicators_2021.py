@@ -83,8 +83,11 @@ def main():
  else:
   geo=geo[geo[sector_col].isin(census_codes)].copy()
  merged=geo.merge(df,left_on=sector_col,right_on="sector_code_2021",how="inner",validate="one_to_one")
- if len(merged)!=len(census_codes):
-  raise RuntimeError(f"Couverture géographique incomplète: {len(merged)} polygones pour {len(census_codes)} secteurs Census.")
+ missing_codes=sorted(census_codes-set(merged["sector_code_2021"].astype(str)))
+ if merged.empty: raise RuntimeError("Aucun polygone de secteur Census 2021 n'a été retrouvé dans la géométrie.")
+ # Some statistical sectors can be absent from the geometry delivery. Keep all 172
+ # records in the CSV; publish only verified polygons in the map and report the gap.
+
  merged=merged.to_crs(4326)
  merged["sector_name_2021"]=merged.get("TX_SECTOR_DESCR_FR",merged.get("TX_DESCR_FR",merged["sector_code_2021"])).astype(str)
  merged["commune_code"]="57081"; merged["commune_name"]="Tournai"; merged["reference_year"]=2021
@@ -92,7 +95,7 @@ def main():
  merged.to_file(out,driver="GeoJSON")
  df.to_csv(DATA/"tournai_social_indicators_2021.csv",index=False)
  qa={
-  "commune_code":COMMUNE,"reference_year":2021,"sector_count":len(merged),
+  "commune_code":COMMUNE,"reference_year":2021,"sector_count_census":len(census_codes),"sector_count_with_geometry":len(merged),"sector_codes_without_geometry":missing_codes,
   "age_source_rows":int(len(age)),"education_source_rows":int(len(edu)),
   "under_10_total":int(df.population_under_10.sum()),
   "age_65_plus_total":int(df.population_65_plus.sum()),
@@ -102,7 +105,7 @@ def main():
   "education_unknown_total":int(df.education_unknown.sum()),
   "education_not_applicable_total":int(df.education_not_applicable.sum()),
   "geometry_sector_field":sector_col,"geometry_commune_field":muni_col,
-  "note":"Couche sociale Census 2021 autonome. Aucun jointure avec les secteurs environnementaux 2026."
+  "note":"Couche sociale Census 2021 autonome. Aucun jointure avec les secteurs environnementaux 2026. Le CSV conserve tous les secteurs recensés; la carte ne contient que les secteurs disposant d’un polygone officiel."
  }
  (DATA/"tournai_social_indicators_2021_qa.json").write_text(json.dumps(qa,ensure_ascii=False,indent=2),encoding="utf-8")
  print(json.dumps(qa,ensure_ascii=False,indent=2))
