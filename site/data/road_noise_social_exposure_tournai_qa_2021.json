@@ -1,0 +1,69 @@
+{
+  "commune_code": "57081",
+  "commune_name": "Tournai",
+  "social_reference_year": 2021,
+  "noise_reference_year": 2022,
+  "noise_observation_year": 2021,
+  "source": "https://geoportail.wallonie.be/catalogue/c99a0b95-33d1-47ec-b5e8-f5101a50e5c1.html",
+  "source_geopackage": "BRUIT_MROAD_2022_GEOPACKAGE_3812.zip",
+  "sector_count": 171,
+  "quarter_count": 62,
+  "aggregated_geometry_features": 63,
+  "raster_grid": {
+    "resolution_m": 10,
+    "width": 2352,
+    "height": 1513,
+    "pixel_area_m2": 100,
+    "crs": "EPSG:31370",
+    "pixel_rule": "centre",
+    "overlap_rule": "highest Lden class wins"
+  },
+  "indices": {
+    "lden": {
+      "threshold_db": 55,
+      "categories": [
+        {
+          "code": "Lden5054",
+          "lower_db": 50,
+          "label": "Plage Lden de 50 à 54 dB"
+        },
+        {
+          "code": "Lden5559",
+          "lower_db": 55,
+          "label": "Plage Lden de 55 à 59 dB"
+        },
+        {
+          "code": "Lden6064",
+          "lower_db": 60,
+          "label": "Plage Lden de 60 à 64 dB"
+        },
+        {
+          "code": "Lden6569",
+          "lower_db": 65,
+          "label": "Plage Lden de 65 à 69 dB"
+        },
+        {
+          "code": "Lden7074",
+          "lower_db": 70,
+          "label": "Plage Lden de 70 à 74 dB"
+        },
+        {
+          "code": "LdenGreaterThan75",
+          "lower_db": 75,
+          "label": "Valeur Lden égale ou supérieure à 75 dB"
+        }
+      ],
+      "exposed_area_km2": 88.7507,
+      "threshold_area_km2": 55.30179999999999
+    }
+  },
+  "method": {
+    "spatial_basis": "Polygones officiels Statbel Census 2021, EPSG:31370",
+    "noise_source": "SPW-Wallonie bruit stratégique routier 2022, observation 2021; couche Lden uniquement",
+    "allocation": "Rasterisation de la couche Lden sur une grille de 10 m en EPSG:31370, puis part des pixels exposés dans chaque secteur Census 2021 × effectif du groupe. Répartition uniforme supposée dans le secteur.",
+    "thresholds": "Lden ≥55 dB. Les classes officielles sont rasterisées séparément; en cas de chevauchement, la classe Lden la plus élevée est retenue.",
+    "education": "Faible niveau = NONE + ISCED11_1 + ISCED11_2; inconnus et NAP exclus du total de référence.",
+    "aggregation": "Somme des estimations par secteur vers les quartiers statistiques 2021 puis la commune de Tournai; géométries dissoutes et exportées en EPSG:4326."
+  },
+  "caveats": "Estimations surfaciques, pas de géolocalisation individuelle. Les secteurs Census 2021 restent indépendants des référentiels environnementaux 2026. Un secteur sans polygone social officiel est absent de cette analyse spatiale."
+}
