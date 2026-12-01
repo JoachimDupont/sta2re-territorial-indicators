@@ -9,7 +9,7 @@ permissions:
   contents: write
 concurrency:
   group: sta2re-road-noise-social-2021
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
