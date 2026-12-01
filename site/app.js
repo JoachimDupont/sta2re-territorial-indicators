@@ -194,3 +194,93 @@ document.getElementById('radar-commune').addEventListener('change',async event=>
   const row=rows.find(item=>item.code===event.target.value);
   if(row)drawRadar(row);
 });
+
+/* Independent Census 2021 social layer. No joins to 2026 environmental sectors. */
+let socialMap=null,socialLayer=null,socialFeatures=[];
+const socialLabels={
+ population_under_10_pct:"Moins de 10 ans",
+ population_65_plus_pct:"65 ans et plus",
+ education_low_pct_known:"Instruction faible",
+ education_medium_pct_known:"Instruction moyenne",
+ education_high_pct_known:"Instruction élevée"
+};
+function socialFmt(v){return Number.isFinite(Number(v))?new Intl.NumberFormat('fr-BE',{maximumFractionDigits:1}).format(Number(v)):'—'}
+function socialNum(v){return new Intl.NumberFormat('fr-BE',{maximumFractionDigits:0}).format(Number(v)||0)}
+function socialValue(p,key){
+ if(key==='population_under_10_pct')return p.population_age_total?100*p.population_under_10/p.population_age_total:null;
+ if(key==='population_65_plus_pct')return p.population_age_total?100*p.population_65_plus/p.population_age_total:null;
+ const short=key.replace('_pct_known','');
+ return p[key]===null||p[key]===undefined?null:Number(p[key]);
+}
+function socialColor(v){
+ if(v===null||!Number.isFinite(Number(v)))return '#cbd5d9';
+ return ['#e7f2ee','#b7ddd0','#79bca7','#e6b36d','#c96c53'][Number(v)<10?0:Number(v)<20?1:Number(v)<30?2:Number(v)<40?3:4];
+}
+function socialSectorName(p){return p.sector_name_2021||p.TX_SECTOR_DESCR_FR||p.TX_DESCR_FR||p.sector_code_2021||'Secteur'}
+function drawSocial(){
+ const key=document.getElementById('social-indicator').value;
+ if(socialLayer)socialMap.removeLayer(socialLayer);
+ socialLayer=L.geoJSON({type:'FeatureCollection',features:socialFeatures},{
+  style:f=>({color:'#fff',weight:1,fillColor:socialColor(socialValue(f.properties||{},key)),fillOpacity:.78}),
+  onEachFeature:(f,l)=>l.on('click',()=>showSocialSector(f))
+ }).addTo(socialMap);
+ const bounds=socialLayer.getBounds();if(bounds.isValid())socialMap.fitBounds(bounds,{padding:[15,15]});
+}
+function showSocialSector(feature){
+ const p=feature.properties||{},key=document.getElementById('social-indicator').value;
+ const ageTotal=Number(p.population_age_total)||0,under=Number(p.population_under_10)||0,older=Number(p.population_65_plus)||0;
+ const educationKnown=['education_low','education_medium','education_high'].reduce((s,k)=>s+(Number(p[k])||0),0);
+ const rows=[
+ ['Code secteur 2021',p.sector_code_2021||'—'],
+ ['Population recensée (âge)',socialNum(ageTotal)],
+ ['Moins de 10 ans',socialNum(under)+' ('+(ageTotal?socialFmt(100*under/ageTotal):'—')+' %)'],
+ ['65 ans et plus',socialNum(older)+' ('+(ageTotal?socialFmt(100*older/ageTotal):'—')+' %)'],
+ ['Instruction faible',socialNum(p.education_low)+' ('+socialFmt(p.education_low_pct_known)+' % des niveaux connus)'],
+ ['Instruction moyenne',socialNum(p.education_medium)+' ('+socialFmt(p.education_medium_pct_known)+' % des niveaux connus)'],
+ ['Instruction élevée',socialNum(p.education_high)+' ('+socialFmt(p.education_high_pct_known)+' % des niveaux connus)'],
+ ['Instruction inconnue',socialNum(p.education_unknown)],
+ ['Non applicable (NAP)',socialNum(p.education_not_applicable)]
+ ];
+ document.getElementById('social-details').innerHTML='<h3>'+socialSectorName(p)+'</h3><div class="social-selected">'+socialFmt(socialValue(p,key))+' %</div><p>'+socialLabels[key]+'</p>'+rows.map(r=>'<div class="detail-row"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>').join('');
+}
+async function openSocial(){
+ document.getElementById('map-workspace').hidden=true;
+ document.getElementById('radar-panel').hidden=true;
+ document.getElementById('social-panel').hidden=false;
+ document.getElementById('map-view-btn').classList.remove('active');
+ document.getElementById('radar-view-btn').classList.remove('active');
+ document.getElementById('social-view-btn').classList.add('active');
+ for(const id of ['map-view-btn','radar-view-btn','social-view-btn'])document.getElementById(id).setAttribute('aria-pressed',id==='social-view-btn'?'true':'false');
+ try{
+  const response=await fetch('data/tournai_social_indicators_2021.geojson');
+  if(!response.ok)throw Error('La couche sociale 2021 n’est pas encore publiée ('+response.status+').');
+  const data=await response.json();socialFeatures=data.features||[];
+  if(!socialFeatures.length)throw Error('La couche sociale 2021 ne contient aucun secteur.');
+  const props=socialFeatures.map(f=>f.properties||{});
+  document.getElementById('social-sector-count').textContent=socialNum(socialFeatures.length);
+  document.getElementById('social-under10-total').textContent=socialNum(props.reduce((s,p)=>s+(Number(p.population_under_10)||0),0));
+  document.getElementById('social-65-total').textContent=socialNum(props.reduce((s,p)=>s+(Number(p.population_65_plus)||0),0));
+  document.getElementById('social-age-total').textContent=socialNum(props.reduce((s,p)=>s+(Number(p.population_age_total)||0),0));
+  if(!socialMap){
+   socialMap=L.map('social-map').setView([50.6,3.4],11);
+   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(socialMap);
+  }
+  drawSocial();showSocialSector(socialFeatures[0]);
+  document.getElementById('social-details').insertAdjacentHTML('afterbegin','<p class="social-status">'+socialFeatures.length+' secteurs · Census 2021</p>');
+ }catch(error){
+  document.getElementById('social-sector-count').textContent='—';
+  document.getElementById('social-details').innerHTML='<h3>Données sociales en préparation</h3><p>'+error.message+'</p>';
+ }
+ setTimeout(()=>socialMap&&socialMap.invalidateSize(),100);
+}
+function closeSocial(){
+ document.getElementById('social-panel').hidden=true;
+ document.getElementById('social-view-btn').classList.remove('active');
+ document.getElementById('social-view-btn').setAttribute('aria-pressed','false');
+ document.getElementById('map-workspace').hidden=false;
+ document.getElementById('map-view-btn').classList.add('active');
+ document.getElementById('map-view-btn').setAttribute('aria-pressed','true');
+ setTimeout(()=>map.invalidateSize(),100);
+}
+document.getElementById('social-view-btn').addEventListener('click',openSocial);
+document.getElementById('social-indicator').addEventListener('change',()=>{drawSocial();if(socialFeatures.length)showSocialSector(socialFeatures[0])});
