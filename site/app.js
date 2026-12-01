@@ -291,75 +291,72 @@ function closeSocial(){
 document.getElementById('social-view-btn').addEventListener('click',openSocial);
 document.getElementById('social-indicator').addEventListener('change',()=>{drawSocial();if(socialFeatures.length)showSocialSector(socialFeatures[0])});
 
-/* Social vulnerability × ICU cross-analysis, with independent 2021 scales. */
+/* Social cross-analysis: ICU and road noise, on independent Census 2021 geography. */
 let crossMap=null,crossLayer=null,crossRows=[],crossSummary=[],crossAggregatedFeatures=[];
+const crossCache={icu:null,roadnoise:null};
 const crossGroups={children_under_10:{label:"Enfants de moins de 10 ans",pop:"children_under_10_population_2021"},older_65_plus:{label:"Personnes de 65 ans et plus",pop:"older_65_plus_population_2021"},low_education:{label:"Faible niveau d’instruction",pop:"low_education_population_2021"}};
 function csvObjects(text){const lines=text.trim().split(/\r?\n/),headers=lines.shift().split(",");return lines.map(line=>{const cells=line.split(",");return Object.fromEntries(headers.map((h,i)=>[h,cells[i]??""]));});}
-function crossFields(){const g=document.getElementById('cross-group').value,level=document.getElementById('cross-intensity').value;return {g,pop:crossGroups[g].pop,exposed:g+'_'+(level==='exposed'?'exposed_est':level+'_exposed_est')};}
+function crossTheme(){return document.getElementById('cross-theme').value;}
+function crossIndex(){return document.getElementById('cross-noise-index').value;}
+function crossFields(){const g=document.getElementById('cross-group').value,level=document.getElementById('cross-intensity').value,theme=crossTheme();return {g,pop:crossGroups[g].pop,exposed:theme==='icu'?g+'_'+(level==='exposed'?'exposed_est':level+'_exposed_est'):g+'_'+(level==='threshold'?'threshold_exposed_est':'exposed_est')};}
 function crossValue(p){const f=crossFields(),pop=Number(p[f.pop])||0,ex=Number(p[f.exposed])||0;return {pop,ex,pct:pop?100*ex/pop:0};}
 function crossColor(v){return ['#e7f2ee','#b7ddd0','#79bca7','#e6b36d','#c96c53'][v<20?0:v<40?1:v<60?2:v<80?3:4];}
 function crossScaleType(){return document.getElementById('cross-scale').value;}
-function crossRowsForScale(){
- const scale=crossScaleType();
- if(scale==='secteur_statistique')return crossRows.map(r=>({...r,unit_name:r.sector_code_2021,unit_id:r.sector_code_2021}));
- return crossSummary.filter(r=>r.unit_type===scale);
-}
-function crossGeometryFeatures(){
- const scale=crossScaleType();
- if(scale!=='secteur_statistique'){
-  return crossAggregatedFeatures.filter(feature=>feature.properties?.unit_type===scale);
- }
- const byCode=new Map(crossRows.map(r=>[r.sector_code_2021,r]));
- return socialFeatures.map(feature=>{
-  const p=feature.properties||{},r=byCode.get(p.sector_code_2021);
-  return r?{...feature,properties:{...p,...r}}:null;
- }).filter(Boolean);
-}
+function crossRowsForScale(){const scale=crossScaleType();if(scale==='secteur_statistique')return crossRows.map(r=>({...r,unit_name:r.sector_code_2021,unit_id:r.sector_code_2021}));return crossSummary.filter(r=>r.unit_type===scale);}
+function crossGeometryFeatures(){const scale=crossScaleType();if(scale!=='secteur_statistique')return crossAggregatedFeatures.filter(feature=>feature.properties?.unit_type===scale);const byCode=new Map(crossRows.map(r=>[r.sector_code_2021,r]));return socialFeatures.map(feature=>{const p=feature.properties||{},r=byCode.get(p.sector_code_2021);return r?{...feature,properties:{...p,...r}}:null;}).filter(Boolean);}
 function showCrossUnit(p){
- const v=crossValue(p),f=crossFields(),scale=crossScaleType();
+ const v=crossValue(p),f=crossFields(),scale=crossScaleType(),theme=crossTheme(),index=crossIndex();
  const label=scale==='secteur_statistique'?'Secteur':scale==='quartier_statistique'?'Quartier statistique':'Commune';
  document.getElementById('cross-detail-title').textContent=p.unit_name||p.sector_name_2021||p.sector_code_2021||'Territoire';
  document.getElementById('cross-detail-text').textContent=crossGroups[f.g].label+' · '+label+' · Census 2021';
- document.getElementById('cross-sector-detail').innerHTML='<div class="social-selected">'+socialFmt(v.pct)+' %</div><div class="detail-row"><span>Population du groupe</span><strong>'+socialNum(v.pop)+'</strong></div><div class="detail-row"><span>Exposée estimée</span><strong>'+socialNum(v.ex)+'</strong></div><div class="detail-row"><span>ICU très intense</span><strong>'+socialNum(p[f.g+'_very_intense_exposed_est'])+'</strong></div><div class="detail-row"><span>ICU intense</span><strong>'+socialNum(p[f.g+'_intense_exposed_est'])+'</strong></div><div class="detail-row"><span>Part de pixels ICU</span><strong>'+socialFmt(p.icu_share_pct)+' %</strong></div>';
+ let details='<div class="social-selected">'+socialFmt(v.pct)+' %</div><div class="detail-row"><span>Population du groupe</span><strong>'+socialNum(v.pop)+'</strong></div><div class="detail-row"><span>Exposée estimée</span><strong>'+socialNum(v.ex)+'</strong></div>';
+ if(theme==='icu')details+='<div class="detail-row"><span>ICU très intense</span><strong>'+socialNum(p[f.g+'_very_intense_exposed_est'])+'</strong></div><div class="detail-row"><span>ICU intense</span><strong>'+socialNum(p[f.g+'_intense_exposed_est'])+'</strong></div><div class="detail-row"><span>Part de pixels ICU</span><strong>'+socialFmt(p.icu_share_pct)+' %</strong></div>';
+ else {const prefix='road_noise_'+index+'_';details+='<div class="detail-row"><span>Indice sonore</span><strong>'+(index==='lden'?'Lden':'Lnight')+'</strong></div><div class="detail-row"><span>Seuil de référence</span><strong>≥ '+(index==='lden'?'55':'50')+' dB</strong></div><div class="detail-row"><span>Part du secteur au-dessus du seuil</span><strong>'+socialFmt(p[prefix+'threshold_pct'])+' %</strong></div><div class="detail-row"><span>Surface exposée</span><strong>'+socialFmt(p[prefix+'area_exposed_km2'])+' km²</strong></div>';}
+ document.getElementById('cross-sector-detail').innerHTML=details;
 }
 function drawCrossSummary(){
- const f=crossFields(),scale=crossScaleType(),rows=crossRowsForScale().map(r=>{
-  const pop=Number(r[f.pop])||0,ex=Number(r[f.exposed])||0;
-  return {...r,name:r.unit_name||r.sector_code_2021,pop,ex,pct:pop?100*ex/pop:0};
- }).sort((a,b)=>b.ex-a.ex);
+ const f=crossFields(),scale=crossScaleType(),rows=crossRowsForScale().map(r=>{const pop=Number(r[f.pop])||0,ex=Number(r[f.exposed])||0;return {...r,name:r.unit_name||r.sector_code_2021,pop,ex,pct:pop?100*ex/pop:0};}).sort((a,b)=>b.ex-a.ex);
  document.querySelector('#cross-summary-table tbody').innerHTML=rows.map(r=>'<tr><td>'+r.name+'</td><td>'+socialNum(r.pop)+'</td><td>'+socialNum(r.ex)+'</td><td>'+socialFmt(r.pct)+' %</td></tr>').join('');
  document.querySelector('#cross-summary h3').textContent=scale==='secteur_statistique'?'Résultats par secteur':scale==='quartier_statistique'?'Résultats par quartier':'Résultat communal';
 }
 function drawCross(){
- const features=crossGeometryFeatures(),f=crossFields();
+ const features=crossGeometryFeatures(),f=crossFields(),theme=crossTheme();
  if(crossLayer)crossMap.removeLayer(crossLayer);
- crossLayer=L.geoJSON({type:'FeatureCollection',features},{
-  style:feature=>({color:'#fff',weight:1,fillColor:crossColor(crossValue(feature.properties||{}).pct),fillOpacity:.8}),
-  onEachFeature:(feature,l)=>l.on('click',()=>showCrossUnit(feature.properties||{}))
- }).addTo(crossMap);
+ crossLayer=L.geoJSON({type:'FeatureCollection',features},{style:feature=>({color:'#fff',weight:1,fillColor:crossColor(crossValue(feature.properties||{}).pct),fillOpacity:.8}),onEachFeature:(feature,l)=>l.on('click',()=>showCrossUnit(feature.properties||{}))}).addTo(crossMap);
  const bounds=crossLayer.getBounds();if(bounds.isValid())crossMap.fitBounds(bounds,{padding:[14,14]});
  const rows=crossRowsForScale(),totalPop=rows.reduce((s,r)=>s+(Number(r[f.pop])||0),0),totalEx=rows.reduce((s,r)=>s+(Number(r[f.exposed])||0),0);
- document.getElementById('cross-pop').textContent=socialNum(totalPop);
- document.getElementById('cross-exposed').textContent=socialNum(totalEx);
- document.getElementById('cross-pct').textContent=socialFmt(totalPop?100*totalEx/totalPop:0)+' %';
- document.getElementById('cross-sectors').textContent=socialNum(rows.length);
- document.querySelector('#cross-sectors').previousElementSibling.textContent=crossScaleType()==='secteur_statistique'?'Secteurs avec données':crossScaleType()==='quartier_statistique'?'Quartiers avec données':'Communes avec données';
- document.getElementById('icu-social-map').setAttribute('aria-label','Carte du croisement vulnérabilité sociale et ICU à l’échelle '+crossScaleType());
+ document.getElementById('cross-pop').textContent=socialNum(totalPop);document.getElementById('cross-exposed').textContent=socialNum(totalEx);document.getElementById('cross-pct').textContent=socialFmt(totalPop?100*totalEx/totalPop:0)+' %';document.getElementById('cross-sectors').textContent=socialNum(rows.length);
+ document.querySelector('#cross-sectors').previousElementSibling.textContent=crossScaleType()==='secteur_statistique'?'Secteurs avec données':crossScaleType()==='quartier_statistique'?'Quartiers avec données':'Unités avec données';
+ document.getElementById('icu-social-map').setAttribute('aria-label','Carte du croisement vulnérabilité sociale et '+(theme==='icu'?'ICU':'bruit routier')+' à l’échelle '+crossScaleType());
  drawCrossSummary();if(features.length)showCrossUnit(features[0].properties||{});
+}
+async function loadCrossDataset(){
+ const theme=crossTheme();
+ if(!crossCache[theme]){
+  const base=theme==='icu'?'icu_social_exposure_tournai':'road_noise_social_exposure_tournai';
+  const suffix=theme==='icu'?'2021':'2021';
+  const [a,b,c]=await Promise.all([fetch('data/'+base+'_sectors_'+suffix+'.csv'),fetch('data/'+base+'_summary_'+suffix+'.csv'),fetch('data/'+base+'_aggregated_'+suffix+'.geojson')]);
+  if(!a.ok||!b.ok||!c.ok)throw Error('Fichiers du croisement '+(theme==='icu'?'ICU':'bruit routier')+' × social indisponibles.');
+  crossCache[theme]={rows:csvObjects(await a.text()),summary:csvObjects(await b.text()),features:(await c.json()).features||[]};
+ }
+ crossRows=crossCache[theme].rows;crossSummary=crossCache[theme].summary;crossAggregatedFeatures=crossCache[theme].features;
 }
 async function openCross(){
  document.getElementById('map-workspace').hidden=true;document.getElementById('radar-panel').hidden=true;document.getElementById('social-panel').hidden=true;document.getElementById('icu-social-panel').hidden=false;
  for(const id of ['map-view-btn','radar-view-btn','social-view-btn','icu-social-view-btn']){const active=id==='icu-social-view-btn';document.getElementById(id).classList.toggle('active',active);document.getElementById(id).setAttribute('aria-pressed',String(active));}
  try{
   if(!socialFeatures.length){const g=await fetch('data/tournai_social_indicators_2021.geojson');if(!g.ok)throw Error('Géométries sociales 2021 indisponibles');socialFeatures=(await g.json()).features||[];}
-  if(!crossRows.length||!crossAggregatedFeatures.length){const [a,b,c]=await Promise.all([fetch('data/icu_social_exposure_tournai_sectors_2021.csv'),fetch('data/icu_social_exposure_tournai_summary_2021.csv'),fetch('data/icu_social_exposure_tournai_aggregated_2021.geojson')]);if(!a.ok||!b.ok||!c.ok)throw Error('Fichiers du croisement ICU × social indisponibles');crossRows=csvObjects(await a.text());crossSummary=csvObjects(await b.text());crossAggregatedFeatures=(await c.json()).features||[];}
+  await loadCrossDataset();
   if(!crossMap){crossMap=L.map('icu-social-map').setView([50.6,3.4],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(crossMap);}
   drawCross();
  }catch(e){document.getElementById('cross-detail-text').textContent=e.message;}
  setTimeout(()=>crossMap&&crossMap.invalidateSize(),100);
 }
+async function refreshCross(){try{await loadCrossDataset();drawCross();}catch(e){document.getElementById('cross-detail-text').textContent=e.message;}}
 function closeCross(){document.getElementById('icu-social-panel').hidden=true;document.getElementById('icu-social-view-btn').classList.remove('active');document.getElementById('icu-social-view-btn').setAttribute('aria-pressed','false');document.getElementById('map-view-btn').classList.add('active');document.getElementById('map-view-btn').setAttribute('aria-pressed','true');setTimeout(()=>map.invalidateSize(),100);}
 document.getElementById('icu-social-view-btn').addEventListener('click',openCross);
+document.getElementById('cross-theme').addEventListener('change',()=>{const road=crossTheme()==='roadnoise';document.getElementById('cross-noise-index').disabled=!road;const intensity=document.getElementById('cross-intensity');intensity.innerHTML=road?'<option value="exposed">Toutes les classes sonores</option><option value="threshold">Au-dessus du seuil (55/50 dB)</option>':'<option value="exposed">Tous les ICU (intense + très intense)</option><option value="very_intense">ICU très intense</option><option value="intense">ICU intense</option>';document.getElementById('cross-intensity-label').lastChild.textContent=road?'Niveau sonore':'Intensité';document.getElementById('cross-heading').textContent=road?'Vulnérabilité sociale × bruit routier':'Vulnérabilité sociale × îlots de chaleur';document.getElementById('cross-intro').textContent=road?'Estimation de l’exposition des groupes sociaux au bruit des grands axes routiers, selon les indices Lden et Lnight.':'Croisement des estimations ICU avec les groupes sociaux du Census 2021, sur les secteurs statistiques 2021.';refreshCross();});
+document.getElementById('cross-noise-index').addEventListener('change',()=>crossRows.length&&drawCross());
 document.getElementById('cross-group').addEventListener('change',()=>crossRows.length&&drawCross());
 document.getElementById('cross-intensity').addEventListener('change',()=>crossRows.length&&drawCross());
 document.getElementById('cross-scale').addEventListener('change',()=>crossRows.length&&drawCross());
