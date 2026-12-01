@@ -290,3 +290,45 @@ function closeSocial(){
 }
 document.getElementById('social-view-btn').addEventListener('click',openSocial);
 document.getElementById('social-indicator').addEventListener('change',()=>{drawSocial();if(socialFeatures.length)showSocialSector(socialFeatures[0])});
+
+/* Social vulnerability × ICU cross-analysis, kept on Census 2021 geography. */
+let crossMap=null,crossLayer=null,crossRows=[],crossSummary=[];
+const crossGroups={children_under_10:{label:"Enfants de moins de 10 ans",pop:"children_under_10_population_2021"},older_65_plus:{label:"Personnes de 65 ans et plus",pop:"older_65_plus_population_2021"},low_education:{label:"Faible niveau d’instruction",pop:"low_education_population_2021"}};
+function csvObjects(text){const lines=text.trim().split(/\r?\n/),headers=lines.shift().split(",");return lines.map(line=>{const cells=line.split(",");return Object.fromEntries(headers.map((h,i)=>[h,cells[i]??""]));});}
+function crossFields(){const g=document.getElementById('cross-group').value,level=document.getElementById('cross-intensity').value;return {g,pop:crossGroups[g].pop,exposed:g+'_'+(level==='exposed'?'exposed_est':level+'_exposed_est')};}
+function crossValue(p){const f=crossFields(),pop=Number(p[f.pop])||0,ex=Number(p[f.exposed])||0;return {pop,ex,pct:pop?100*ex/pop:0};}
+function crossColor(v){return ['#e7f2ee','#b7ddd0','#79bca7','#e6b36d','#c96c53'][v<20?0:v<40?1:v<60?2:v<80?3:4];}
+function drawCross(){
+ const f=crossFields(),byCode=new Map(crossRows.map(r=>[r.sector_code_2021,r]));
+ const features=socialFeatures.map(feature=>{const p=feature.properties||{},r=byCode.get(p.sector_code_2021);if(!r)return null;return {...feature,properties:{...p,...r}};}).filter(Boolean);
+ if(crossLayer)crossMap.removeLayer(crossLayer);
+ crossLayer=L.geoJSON({type:'FeatureCollection',features},{style:feature=>{const v=crossValue(feature.properties).pct;return {color:'#fff',weight:1,fillColor:crossColor(v),fillOpacity:.8};},onEachFeature:(feature,l)=>l.on('click',()=>showCrossSector(feature))}).addTo(crossMap);
+ const bounds=crossLayer.getBounds();if(bounds.isValid())crossMap.fitBounds(bounds,{padding:[14,14]});
+ const totalPop=crossRows.reduce((s,r)=>s+(Number(r[f.pop])||0),0),totalEx=crossRows.reduce((s,r)=>s+(Number(r[f.exposed])||0),0);
+ document.getElementById('cross-pop').textContent=socialNum(totalPop);
+ document.getElementById('cross-exposed').textContent=socialNum(totalEx);
+ document.getElementById('cross-pct').textContent=socialFmt(totalPop?100*totalEx/totalPop:0)+' %';
+ document.getElementById('cross-sectors').textContent=socialNum(crossRows.length);
+ drawCrossSummary();if(features.length)showCrossSector(features[0]);
+}
+function showCrossSector(feature){const p=feature.properties||{},v=crossValue(p),f=crossFields();document.getElementById('cross-detail-title').textContent=socialSectorName(p);document.getElementById('cross-detail-text').textContent=crossGroups[f.g].label+' · secteur Census 2021';document.getElementById('cross-sector-detail').innerHTML='<div class="social-selected">'+socialFmt(v.pct)+' %</div><div class="detail-row"><span>Population du groupe</span><strong>'+socialNum(v.pop)+'</strong></div><div class="detail-row"><span>Exposée estimée</span><strong>'+socialNum(v.ex)+'</strong></div><div class="detail-row"><span>ICU très intense</span><strong>'+socialNum(p[f.g+'_very_intense_exposed_est'])+'</strong></div><div class="detail-row"><span>ICU intense</span><strong>'+socialNum(p[f.g+'_intense_exposed_est'])+'</strong></div><div class="detail-row"><span>Part de pixels ICU</span><strong>'+socialFmt(p.icu_share_pct)+' %</strong></div>';}
+function drawCrossSummary(){const f=crossFields(),scale=document.getElementById('cross-scale').value,rows=crossSummary.filter(r=>r.unit_type===scale).map(r=>{const pop=Number(r[f.pop])||0,ex=Number(r[f.exposed])||0;return {name:r.unit_name,pop,ex,pct:pop?100*ex/pop:0};}).sort((a,b)=>b.ex-a.ex);document.querySelector('#cross-summary-table tbody').innerHTML=rows.map(r=>'<tr><td>'+r.name+'</td><td>'+socialNum(r.pop)+'</td><td>'+socialNum(r.ex)+'</td><td>'+socialFmt(r.pct)+' %</td></tr>').join('');}
+async function openCross(){
+ document.getElementById('map-workspace').hidden=true;document.getElementById('radar-panel').hidden=true;document.getElementById('social-panel').hidden=true;document.getElementById('icu-social-panel').hidden=false;
+ for(const id of ['map-view-btn','radar-view-btn','social-view-btn','icu-social-view-btn']){const active=id==='icu-social-view-btn';document.getElementById(id).classList.toggle('active',active);document.getElementById(id).setAttribute('aria-pressed',String(active));}
+ try{
+  if(!socialFeatures.length){const g=await fetch('data/tournai_social_indicators_2021.geojson');if(!g.ok)throw Error('Géométries sociales 2021 indisponibles');socialFeatures=(await g.json()).features||[];}
+  if(!crossRows.length){const [a,b]=await Promise.all([fetch('data/icu_social_exposure_tournai_sectors_2021.csv'),fetch('data/icu_social_exposure_tournai_summary_2021.csv')]);if(!a.ok||!b.ok)throw Error('Fichiers du croisement ICU × social indisponibles');crossRows=csvObjects(await a.text());crossSummary=csvObjects(await b.text());}
+  if(!crossMap){crossMap=L.map('icu-social-map').setView([50.6,3.4],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(crossMap);}
+  drawCross();
+ }catch(e){document.getElementById('cross-detail-text').textContent=e.message;}
+ setTimeout(()=>crossMap&&crossMap.invalidateSize(),100);
+}
+function closeCross(){document.getElementById('icu-social-panel').hidden=true;document.getElementById('icu-social-view-btn').classList.remove('active');document.getElementById('icu-social-view-btn').setAttribute('aria-pressed','false');document.getElementById('map-workspace').hidden=false;document.getElementById('map-view-btn').classList.add('active');document.getElementById('map-view-btn').setAttribute('aria-pressed','true');setTimeout(()=>map.invalidateSize(),100);}
+document.getElementById('icu-social-view-btn').addEventListener('click',openCross);
+document.getElementById('cross-group').addEventListener('change',()=>crossRows.length&&drawCross());
+document.getElementById('cross-intensity').addEventListener('change',()=>crossRows.length&&drawCross());
+document.getElementById('cross-scale').addEventListener('change',drawCrossSummary);
+document.getElementById('map-view-btn').addEventListener('click',closeCross);
+document.getElementById('radar-view-btn').addEventListener('click',closeCross);
+document.getElementById('social-view-btn').addEventListener('click',closeCross);
