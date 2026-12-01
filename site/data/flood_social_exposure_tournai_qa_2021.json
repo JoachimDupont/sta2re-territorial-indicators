@@ -1,0 +1,48 @@
+{
+  "commune_code": "57081",
+  "commune_name": "Tournai",
+  "social_reference_year": 2021,
+  "flood_hazard_reference": "ALEA_INOND_2020",
+  "sector_count": 171,
+  "quarter_count": 62,
+  "sector_count_without_valid_raster": 2,
+  "observed_raster_codes": [
+    101,
+    110,
+    120,
+    130,
+    201,
+    210,
+    220,
+    230,
+    301,
+    310,
+    320,
+    330
+  ],
+  "raster": {
+    "file": "wallonia_flood_hazard_2020_31370.tif",
+    "resolution_m": [
+      2.000000000000002,
+      2.0
+    ],
+    "pixel_area_m2": 4.000000000000004,
+    "crs": "EPSG:31370"
+  },
+  "levels": {
+    "very_low": "Aléa très faible",
+    "low": "Aléa faible",
+    "medium": "Aléa moyen",
+    "high": "Aléa élevé"
+  },
+  "aggregated_geometry_features": 63,
+  "method": {
+    "spatial_basis": "Polygones Statbel Census 2021, EPSG:31370",
+    "hazard_source": "SPW Wallonie ALEA_INOND_2020, GeoTIFF officiel 2 m",
+    "pixel_rule": "Centre du pixel dans le secteur (all_touched=False)",
+    "allocation": "Pour chaque secteur, effectif Census 2021 de chaque groupe multiplié par la part de pixels raster valides classés en aléa; hypothèse de répartition uniforme dans le secteur.",
+    "classes": "Aléas très faible, faible, moyen et élevé. Les codes combinant débordement et ruissellement sont comptés une seule fois dans le total.",
+    "education": "Faible niveau = NONE + ISCED11_1 + ISCED11_2; inconnus et NAP exclus."
+  },
+  "caveats": "Estimations exploratoires et non localisation individuelle. Le raster officiel décrit l'aléa cartographié, pas une prévision d'inondation. Les secteurs environnementaux 2026 ne sont pas modifiés."
+}
