@@ -1,0 +1,33 @@
+{
+  "commune_code": "57081",
+  "commune_name": "Tournai",
+  "social_reference_year": 2021,
+  "icu_raster_updated": "2024-11-14",
+  "sector_count": 171,
+  "quarter_count": 20,
+  "sector_count_without_raster_pixels": 4,
+  "census_totals": {
+    "children_under_10": 6266.0,
+    "older_65_plus": 14450.0,
+    "low_education": 21103.0
+  },
+  "exposed_estimates": {
+    "children_under_10": 5778.3423094196405,
+    "older_65_plus": 13363.359410988458,
+    "low_education": 19224.864371366613
+  },
+  "method": {
+    "spatial_basis": "Official Statbel Census 2021 statistical-sector polygons, EPSG:31370",
+    "icu_source": "SPW-AWAC / ISSeP ICU_PRESENCE GeoTIFF, raster updated 2024-11-14",
+    "pixel_classes": {
+      "0": "Pas d'ICU",
+      "1": "ICU très intense",
+      "2": "ICU intense"
+    },
+    "pixel_inclusion": "pixel centre inside each 2021 sector polygon (all_touched=False)",
+    "allocation": "Within each 2021 sector, each social-group count is multiplied by the share of covered ICU raster pixels classified 1 or 2. This assumes a uniform distribution of each group within the sector.",
+    "aggregation": "Sector estimates summed to 2021 statistical quarter and Tournai municipality; percentages use the corresponding Census 2021 group total.",
+    "education": "Low education = NONE + ISCED11_1 + ISCED11_2; unknown and not-applicable categories excluded.",
+    "caveats": "Estimates, not individual geolocations. The raster has approximately 83.5 m pixels. Sector without geometry is not included in spatial estimates. No 2026 environmental sector reference was modified."
+  }
+}
