@@ -99,7 +99,7 @@ def main() -> None:
                 f"Sector mismatch for {prefix}: missing={len(missing)}, extra={len(extra)}. "
                 "Refusing an incomplete environmental crosswalk."
             )
-        result = result.merge(source, on="unit_id", how="left", validate="one_to_one")
+        if prefix == "fire":\n            continue  # fire layer is the canonical base and already contains its own metrics\n        result = result.merge(source, on="unit_id", how="left", validate="one_to_one")
 
     # Environmental columns are preserved as supplied; no composite hazard score.
     result = gpd.GeoDataFrame(result, geometry=base.geometry.name, crs=base.crs)
