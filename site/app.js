@@ -292,7 +292,7 @@ document.getElementById('social-view-btn').addEventListener('click',openSocial);
 document.getElementById('social-indicator').addEventListener('change',()=>{drawSocial();if(socialFeatures.length)showSocialSector(socialFeatures[0])});
 
 /* Social vulnerability × ICU cross-analysis, with independent 2021 scales. */
-let crossMap=null,crossLayer=null,crossRows=[],crossSummary=[];
+let crossMap=null,crossLayer=null,crossRows=[],crossSummary=[],crossAggregatedFeatures=[];
 const crossGroups={children_under_10:{label:"Enfants de moins de 10 ans",pop:"children_under_10_population_2021"},older_65_plus:{label:"Personnes de 65 ans et plus",pop:"older_65_plus_population_2021"},low_education:{label:"Faible niveau d’instruction",pop:"low_education_population_2021"}};
 function csvObjects(text){const lines=text.trim().split(/\r?\n/),headers=lines.shift().split(",");return lines.map(line=>{const cells=line.split(",");return Object.fromEntries(headers.map((h,i)=>[h,cells[i]??""]));});}
 function crossFields(){const g=document.getElementById('cross-group').value,level=document.getElementById('cross-intensity').value;return {g,pop:crossGroups[g].pop,exposed:g+'_'+(level==='exposed'?'exposed_est':level+'_exposed_est')};}
@@ -305,30 +305,15 @@ function crossRowsForScale(){
  return crossSummary.filter(r=>r.unit_type===scale);
 }
 function crossGeometryFeatures(){
- const scale=crossScaleType(),byCode=new Map(crossRows.map(r=>[r.sector_code_2021,r]));
- const sectorFeatures=socialFeatures.map(feature=>{
-  const p=feature.properties||{},r=byCode.get(p.sector_code_2021);
-  if(!r)return null;
-  return {...feature,properties:{...p,...r}};
- }).filter(Boolean);
- if(scale==='secteur_statistique')return sectorFeatures;
- const groups=new Map();
- for(const feature of sectorFeatures){
-  const p=feature.properties||{},key=scale==='commune'?String(p.commune_code||'57081'):String(p.quarter_code_2021||p.sector_code_2021.slice(0,7));
-  if(!groups.has(key))groups.set(key,[]);
-  groups.get(key).push(feature);
+ const scale=crossScaleType();
+ if(scale!=='secteur_statistique'){
+  return crossAggregatedFeatures.filter(feature=>feature.properties?.unit_type===scale);
  }
- const summary=new Map(crossSummary.filter(r=>r.unit_type===scale).map(r=>[String(r.unit_id),r]));
- return [...groups.entries()].map(([key,features])=>{
-  const row=summary.get(key)||{};
-  const coordinates=[];
-  for(const feature of features){
-   const geom=feature.geometry;if(!geom)continue;
-   if(geom.type==='Polygon')coordinates.push(geom.coordinates);
-   else if(geom.type==='MultiPolygon')coordinates.push(...geom.coordinates);
-  }
-  return {type:'Feature',geometry:{type:'MultiPolygon',coordinates},properties:{...row,unit_id:key,unit_name:row.unit_name||key}};
- });
+ const byCode=new Map(crossRows.map(r=>[r.sector_code_2021,r]));
+ return socialFeatures.map(feature=>{
+  const p=feature.properties||{},r=byCode.get(p.sector_code_2021);
+  return r?{...feature,properties:{...p,...r}}:null;
+ }).filter(Boolean);
 }
 function showCrossUnit(p){
  const v=crossValue(p),f=crossFields(),scale=crossScaleType();
@@ -367,7 +352,7 @@ async function openCross(){
  for(const id of ['map-view-btn','radar-view-btn','social-view-btn','icu-social-view-btn']){const active=id==='icu-social-view-btn';document.getElementById(id).classList.toggle('active',active);document.getElementById(id).setAttribute('aria-pressed',String(active));}
  try{
   if(!socialFeatures.length){const g=await fetch('data/tournai_social_indicators_2021.geojson');if(!g.ok)throw Error('Géométries sociales 2021 indisponibles');socialFeatures=(await g.json()).features||[];}
-  if(!crossRows.length){const [a,b]=await Promise.all([fetch('data/icu_social_exposure_tournai_sectors_2021.csv'),fetch('data/icu_social_exposure_tournai_summary_2021.csv')]);if(!a.ok||!b.ok)throw Error('Fichiers du croisement ICU × social indisponibles');crossRows=csvObjects(await a.text());crossSummary=csvObjects(await b.text());}
+  if(!crossRows.length||!crossAggregatedFeatures.length){const [a,b,c]=await Promise.all([fetch('data/icu_social_exposure_tournai_sectors_2021.csv'),fetch('data/icu_social_exposure_tournai_summary_2021.csv'),fetch('data/icu_social_exposure_tournai_aggregated_2021.geojson')]);if(!a.ok||!b.ok||!c.ok)throw Error('Fichiers du croisement ICU × social indisponibles');crossRows=csvObjects(await a.text());crossSummary=csvObjects(await b.text());crossAggregatedFeatures=(await c.json()).features||[];}
   if(!crossMap){crossMap=L.map('icu-social-map').setView([50.6,3.4],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(crossMap);}
   drawCross();
  }catch(e){document.getElementById('cross-detail-text').textContent=e.message;}
