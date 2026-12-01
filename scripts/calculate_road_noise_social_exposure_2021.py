@@ -112,7 +112,7 @@ def aggregate(rows,unit_type,unit_id,name):
  r={"unit_type":unit_type,"unit_id":str(unit_id),"unit_name":str(name),"commune_code":"57081","commune_name":"Tournai","sector_count":len(rows)}
  for col in rows.columns:
   if col in ("sector_code_2021","quarter_code_2021","commune_code","commune_name"):continue
-  if pd.api.types.is_numeric_dtype(rows[col]):r[col]=float(rows[col].sum())
+  if pd.api.types.is_numeric_dtype(rows[col]) and not col.endswith(("_share","_threshold_db","_lower_db")):r[col]=float(rows[col].sum())
  for index in INDICES:
   area=r.get(f"road_noise_{index}_sector_area_km2",0)
   exposed_area=r.get(f"road_noise_{index}_area_exposed_km2",0)
