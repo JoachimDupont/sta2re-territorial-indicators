@@ -139,7 +139,9 @@ def main():
    if match.empty:
     raise RuntimeError(f"Résumé absent pour {unit_type} {unit_id}")
    properties=json.loads(match.iloc[0].to_json())
-   geometry=unary_union(list(geom_group.geometry))
+   # The analysis uses EPSG:31370, but Leaflet GeoJSON must be exported in WGS84.
+   geometry_wgs84=gpd.GeoSeries(geom_group.geometry,crs=social.crs).to_crs("EPSG:4326")
+   geometry=unary_union(list(geometry_wgs84))
    aggregate_features.append({"type":"Feature","geometry":mapping(geometry),"properties":properties})
  aggregate_geojson={"type":"FeatureCollection","name":"icu_social_exposure_tournai_aggregated_2021","features":aggregate_features}
  (DATA/"icu_social_exposure_tournai_aggregated_2021.geojson").write_text(
