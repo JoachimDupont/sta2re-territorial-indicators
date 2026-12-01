@@ -4,8 +4,14 @@
   "social_reference_year": 2021,
   "icu_raster_updated": "2024-11-14",
   "sector_count": 171,
-  "quarter_count": 20,
+  "quarter_count": 62,
   "sector_count_without_raster_pixels": 0,
+  "raster_member": "ICU_PRESENCE.tif",
+  "raster_pixel_class_counts": {
+    "0": 26086,
+    "1": 147,
+    "2": 4464
+  },
   "census_totals": {
     "children_under_10": 6266.0,
     "older_65_plus": 14450.0,
