@@ -1,0 +1,66 @@
+{
+  "commune": "Tournai",
+  "municipality_code": "57081",
+  "reference_year_population": 2026,
+  "geographic_unit": "secteur_statistique",
+  "sector_count": 169,
+  "population_total": 69045,
+  "area_total_km2": 2.7355297260878317e-08,
+  "sources": {
+    "icu": "icu_exposure_sectors_2026.geojson",
+    "road_noise": "road_noise_tournai_sectors_2026.geojson",
+    "rail_noise": "rail_noise_tournai_sectors_2026.geojson",
+    "flood": "flood_exposure_tournai_sectors_2026.geojson",
+    "fire": "fire_exposure_tournai_sectors_2026.geojson"
+  },
+  "source_sector_counts": {
+    "icu": 169,
+    "road_noise": 169,
+    "rail_noise": 169,
+    "flood": 169,
+    "fire": 169
+  },
+  "sector_join_validation": {
+    "icu": {
+      "missing_sector_ids": [],
+      "extra_sector_ids": []
+    },
+    "road_noise": {
+      "missing_sector_ids": [],
+      "extra_sector_ids": []
+    },
+    "rail_noise": {
+      "missing_sector_ids": [],
+      "extra_sector_ids": []
+    },
+    "flood": {
+      "missing_sector_ids": [],
+      "extra_sector_ids": []
+    },
+    "fire": {
+      "missing_sector_ids": [],
+      "extra_sector_ids": []
+    }
+  },
+  "social_data_status": {
+    "population_total": {
+      "status": "available_at_sector_level",
+      "year": 2026,
+      "source": "Statbel - Population by Statistical sector"
+    },
+    "population_under_10": {
+      "status": "not_yet_available_at_verified_sector_level",
+      "note": "Do not derive from age bands that cross age 10."
+    },
+    "population_65_plus": {
+      "status": "not_yet_available_at_verified_sector_level",
+      "note": "WalStat age groups are identified at statistical-quarter level; use only as an explicitly coarser fallback."
+    },
+    "educational_attainment": {
+      "status": "sector_level_source_not_yet_verified",
+      "reference": "Census 2021",
+      "note": "Do not infer sector values from commune or province distributions."
+    }
+  },
+  "method": "One-to-one join of existing sector-level environmental datasets on unit_id. Population and area are retained at sector level. No social values are disaggregated from quarters or communes. Environmental hazard families remain separate; no composite risk score is calculated."
+}
