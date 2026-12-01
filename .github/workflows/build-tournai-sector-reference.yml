@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "scripts/build_tournai_sector_reference.py"
+      - "scripts/build_tournai_sector_reference.py"\n      - "scripts/inspect_census_education.py"
       - "site/data/*_sectors_2026.geojson"
       - ".github/workflows/build-tournai-sector-reference.yml"
 
