@@ -61,14 +61,19 @@ def main():
  raw=download(RASTER_URL); z=zipfile.ZipFile(io.BytesIO(raw))
  tifs=[n for n in z.namelist() if n.lower().endswith((".tif",".tiff"))]
  if not tifs: raise RuntimeError("Aucun GeoTIFF trouvé dans l'archive ICU AWAC.")
- raster_bytes=z.read(tifs[0])
+ preferred=[n for n in tifs if Path(n).name.upper()=="ICU_PRESENCE.TIF"]
+ if not preferred: preferred=[n for n in tifs if "ICU_PRESENCE" in Path(n).name.upper()]
+ raster_member=preferred[0] if preferred else tifs[0]
+ raster_bytes=z.read(raster_member)
  rows=[]
+ pixel_class_counts={"0":0,"1":0,"2":0}
  with rasterio.MemoryFile(raster_bytes) as mem:
   with mem.open() as ds:
    if ds.crs is None or ds.crs.to_epsg()!=31370: raise RuntimeError(f"CRS ICU inattendu: {ds.crs}")
    pixel_area=abs(ds.transform.a*ds.transform.e-ds.transform.b*ds.transform.d)
    for _,r in social.iterrows():
     n0,n1,n2=count_classes(ds,r.geometry)
+    pixel_class_counts["0"]+=n0; pixel_class_counts["1"]+=n1; pixel_class_counts["2"]+=n2
     covered=n0+n1+n2
     share=(n1+n2)/covered if covered else 0.0
     very=n1/covered if covered else 0.0
