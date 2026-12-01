@@ -11,7 +11,9 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import pyogrio
-from shapely.ops import unary_union
+import rasterio
+from rasterio.features import rasterize
+from rasterio.transform import from_origin
 
 ROOT=Path(__file__).resolve().parents[1]
 DATA=ROOT/"site"/"data"
@@ -63,56 +65,83 @@ def load_noise(index, sectors):
  categories.sort(key=lambda x:(x["lower_db"],x["code"]))
  return frame,categories
 
-def build_index(social,index):
+def build_index(social,index,resolution_m=10):
  noise,categories=load_noise(index,social)
  threshold=INDICES[index]["threshold"]
 
- # Expensive topology unions are performed once per noise class for the whole
- # Tournai extract, not repeatedly for every sector.
- class_geometries={}
- for cat in categories:
-  parts=noise.loc[noise["_code"]==cat["code"],"geometry"]
-  if len(parts):
-   class_geometries[cat["code"]]=unary_union(list(parts))
-  else:
-   class_geometries[cat["code"]]=None
+ # Rasterize once on a common 10 m grid. This replaces repeated vector
+ # unions/intersections for every social sector and scales to many communes.
+ sectors=social.sort_values("sector_code_2021").reset_index(drop=True).copy()
+ sector_ids={str(code):i+1 for i,code in enumerate(sectors.sector_code_2021)}
+ bounds=sectors.total_bounds
+ xmin=np.floor(bounds[0]/resolution_m)*resolution_m
+ ymin=np.floor(bounds[1]/resolution_m)*resolution_m
+ xmax=np.ceil(bounds[2]/resolution_m)*resolution_m
+ ymax=np.ceil(bounds[3]/resolution_m)*resolution_m
+ width=int(round((xmax-xmin)/resolution_m))
+ height=int(round((ymax-ymin)/resolution_m))
+ transform=from_origin(xmin,ymax,resolution_m,resolution_m)
+ out_shape=(height,width)
 
- all_union=unary_union([g for g in class_geometries.values() if g is not None])
- high_union=unary_union([
-  class_geometries[c["code"]] for c in categories
-  if c["lower_db"]>=threshold and class_geometries.get(c["code"]) is not None
- ]) if any(c["lower_db"]>=threshold and class_geometries.get(c["code"]) is not None for c in categories) else None
+ # Sector IDs are burned into the same grid; pixels are assigned by centre.
+ sector_shapes=((geom,sector_ids[str(code)]) for geom,code in zip(sectors.geometry,sectors.sector_code_2021))
+ sector_grid=rasterize(sector_shapes,out_shape=out_shape,transform=transform,
+                       fill=0,dtype="int32",all_touched=False)
+
+ # A pixel belongs to its highest overlapping Lden class, avoiding double
+ # counting. Categories are burned from low to high threshold.
+ cat_id={cat["code"]:i+1 for i,cat in enumerate(categories)}
+ noise_order=noise.assign(_class_id=noise["_code"].map(cat_id)).sort_values("_class_id")
+ noise_shapes=((geom,int(class_id)) for geom,class_id in zip(noise_order.geometry,noise_order["_class_id"])
+               if geom is not None and not geom.is_empty)
+ noise_grid=rasterize(noise_shapes,out_shape=out_shape,transform=transform,
+                      fill=0,dtype="uint8",all_touched=False)
+
+ n_sectors=len(sectors)
+ n_classes=len(categories)
+ sector_pixels=np.bincount(sector_grid.ravel(),minlength=n_sectors+1)
+ combined=(sector_grid.astype(np.int64)*(n_classes+1)+noise_grid.astype(np.int64)).ravel()
+ class_counts=np.bincount(combined,minlength=(n_sectors+1)*(n_classes+1)).reshape(n_sectors+1,n_classes+1)
+ exposed_pixels=class_counts[:,1:].sum(axis=1)
+ threshold_class_ids=[cat_id[c["code"]] for c in categories if c["lower_db"]>=threshold]
+ threshold_pixels=class_counts[:,threshold_class_ids].sum(axis=1) if threshold_class_ids else np.zeros(n_sectors+1,dtype=np.int64)
+ pixel_area=resolution_m*resolution_m
 
  rows=[]
- for _,sector in social.iterrows():
-  geom=sector.geometry
-  area=float(geom.area)
-  all_area=float(geom.intersection(all_union).area) if all_union is not None else 0.0
-  high_area=float(geom.intersection(high_union).area) if high_union is not None else 0.0
+ for pos,sector in sectors.iterrows():
+  sid=pos+1
+  denom=int(sector_pixels[sid])
+  all_count=int(exposed_pixels[sid])
+  high_count=int(threshold_pixels[sid])
+  all_share=all_count/denom if denom else 0.0
+  high_share=high_count/denom if denom else 0.0
   row={"sector_code_2021":str(sector.sector_code_2021),
        "quarter_code_2021":str(sector.sector_code_2021)[:7],
        "commune_code":"57081","commune_name":"Tournai",
-       f"road_noise_{index}_sector_area_km2":area/1e6,
-       f"road_noise_{index}_area_exposed_km2":all_area/1e6,
-       f"road_noise_{index}_exposed_pct":100*all_area/area if area else 0,
+       f"road_noise_{index}_sector_area_km2":float(sector.geometry.area)/1e6,
+       f"road_noise_{index}_area_exposed_km2":all_count*pixel_area/1e6,
+       f"road_noise_{index}_exposed_pct":100*all_share,
        f"road_noise_{index}_threshold_db":threshold,
-       f"road_noise_{index}_threshold_area_km2":high_area/1e6,
-       f"road_noise_{index}_threshold_pct":100*high_area/area if area else 0}
-  row[f"road_noise_{index}_exposed_share"]=all_area/area if area else 0
-  row[f"road_noise_{index}_threshold_share"]=high_area/area if area else 0
+       f"road_noise_{index}_threshold_area_km2":high_count*pixel_area/1e6,
+       f"road_noise_{index}_threshold_pct":100*high_share,
+       f"road_noise_{index}_exposed_share":all_share,
+       f"road_noise_{index}_threshold_share":high_share,
+       "raster_pixel_count_sector":denom}
   for i,cat in enumerate(categories,1):
-   class_geom=class_geometries.get(cat["code"])
-   class_area=float(geom.intersection(class_geom).area) if class_geom is not None else 0.0
-   row[f"road_noise_{index}_class_{i}_area_km2"]=class_area/1e6
+   class_count=int(class_counts[sid,i])
+   row[f"road_noise_{index}_class_{i}_area_km2"]=class_count*pixel_area/1e6
    row[f"road_noise_{index}_class_{i}_label"]=cat["label"]
    row[f"road_noise_{index}_class_{i}_lower_db"]=cat["lower_db"]
   for group,col in GROUPS.items():
    pop=float(pd.to_numeric(pd.Series([sector[col]]),errors="coerce").fillna(0).iloc[0])
    row[f"{group}_population_2021"]=pop
-   row[f"{group}_exposed_est"]=pop*row[f"road_noise_{index}_exposed_share"]
-   row[f"{group}_threshold_exposed_est"]=pop*row[f"road_noise_{index}_threshold_share"]
+   row[f"{group}_exposed_est"]=pop*all_share
+   row[f"{group}_threshold_exposed_est"]=pop*high_share
   rows.append(row)
- return pd.DataFrame(rows),categories
+ grid_meta={"resolution_m":resolution_m,"width":width,"height":height,
+            "pixel_area_m2":pixel_area,"crs":"EPSG:31370",
+            "pixel_rule":"centre","overlap_rule":"highest Lden class wins"}
+ return pd.DataFrame(rows),categories,grid_meta
 
 def aggregate(rows,unit_type,unit_id,name):
  r={"unit_type":unit_type,"unit_id":str(unit_id),"unit_name":str(name),"commune_code":"57081","commune_name":"Tournai","sector_count":len(rows)}
@@ -141,7 +170,7 @@ def main():
  social["quarter_code_2021"]=social.sector_code_2021.astype(str).str[:7]
  all_frames=[];metadata={}
  for index in INDICES:
-  frame,categories=build_index(social,index)
+  frame,categories,grid_meta=build_index(social,index)
   all_frames.append(frame);metadata[index]=categories
  out=all_frames[0]
  for frame in all_frames[1:]:out=out.merge(frame,on=["sector_code_2021","quarter_code_2021","commune_code","commune_name"],how="inner",validate="one_to_one")
@@ -163,7 +192,7 @@ def main():
    geom=gpd.GeoSeries(g.geometry,crs=social.crs).to_crs(4326)
    features.append({"type":"Feature","geometry":mapping(unary_union(list(geom))),"properties":json.loads(match.iloc[0].to_json())})
  (DATA/"road_noise_social_exposure_tournai_aggregated_2021.geojson").write_text(json.dumps({"type":"FeatureCollection","features":features},ensure_ascii=False),encoding="utf-8")
- qa={"commune_code":"57081","commune_name":"Tournai","social_reference_year":2021,"noise_reference_year":2022,"noise_observation_year":2021,"source":"https://geoportail.wallonie.be/catalogue/c99a0b95-33d1-47ec-b5e8-f5101a50e5c1.html","source_geopackage":"BRUIT_MROAD_2022_GEOPACKAGE_3812.zip","sector_count":len(out),"quarter_count":int(out.quarter_code_2021.nunique()),"aggregated_geometry_features":len(features),"indices":{k:{"threshold_db":INDICES[k]["threshold"],"categories":metadata[k],"exposed_area_km2":float(out[f"road_noise_{k}_area_exposed_km2"].sum()),"threshold_area_km2":float(out[f"road_noise_{k}_threshold_area_km2"].sum())} for k in INDICES},"method":{"spatial_basis":"Polygones officiels Statbel Census 2021, EPSG:31370","noise_source":"SPW-Wallonie bruit stratégique routier 2022, observation 2021; couche Lden uniquement","allocation":"Pour chaque secteur social 2021, effectif du groupe × part de la surface du secteur intersectée par l'union des polygones de bruit routier. Répartition uniforme supposée dans le secteur.","thresholds":"Lden ≥55 dB. Les classes officielles restent disponibles séparément dans les sorties.","education":"Faible niveau = NONE + ISCED11_1 + ISCED11_2; inconnus et NAP exclus du total de référence.","aggregation":"Somme des estimations par secteur vers les quartiers statistiques 2021 puis la commune de Tournai; géométries dissoutes et exportées en EPSG:4326."},"caveats":"Estimations surfaciques, pas de géolocalisation individuelle. Les secteurs Census 2021 restent indépendants des référentiels environnementaux 2026. Un secteur sans polygone social officiel est absent de cette analyse spatiale."}
+ qa={"commune_code":"57081","commune_name":"Tournai","social_reference_year":2021,"noise_reference_year":2022,"noise_observation_year":2021,"source":"https://geoportail.wallonie.be/catalogue/c99a0b95-33d1-47ec-b5e8-f5101a50e5c1.html","source_geopackage":"BRUIT_MROAD_2022_GEOPACKAGE_3812.zip","sector_count":len(out),"quarter_count":int(out.quarter_code_2021.nunique()),"aggregated_geometry_features":len(features),"raster_grid":grid_meta,"indices":{k:{"threshold_db":INDICES[k]["threshold"],"categories":metadata[k],"exposed_area_km2":float(out[f"road_noise_{k}_area_exposed_km2"].sum()),"threshold_area_km2":float(out[f"road_noise_{k}_threshold_area_km2"].sum())} for k in INDICES},"method":{"spatial_basis":"Polygones officiels Statbel Census 2021, EPSG:31370","noise_source":"SPW-Wallonie bruit stratégique routier 2022, observation 2021; couche Lden uniquement","allocation":"Pour chaque secteur social 2021, effectif du groupe × part de la surface du secteur intersectée par l'union des polygones de bruit routier. Répartition uniforme supposée dans le secteur.","thresholds":"Lden ≥55 dB. Les classes officielles restent disponibles séparément dans les sorties.","education":"Faible niveau = NONE + ISCED11_1 + ISCED11_2; inconnus et NAP exclus du total de référence.","aggregation":"Somme des estimations par secteur vers les quartiers statistiques 2021 puis la commune de Tournai; géométries dissoutes et exportées en EPSG:4326."},"caveats":"Estimations surfaciques, pas de géolocalisation individuelle. Les secteurs Census 2021 restent indépendants des référentiels environnementaux 2026. Un secteur sans polygone social officiel est absent de cette analyse spatiale."}
  (DATA/"road_noise_social_exposure_tournai_qa_2021.json").write_text(json.dumps(qa,ensure_ascii=False,indent=2),encoding="utf-8")
  print(json.dumps({"qa":qa,"summary":summary.round(2).to_dict(orient="records")},ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
