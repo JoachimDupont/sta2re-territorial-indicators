@@ -54,9 +54,39 @@ function detailRows(f){
   }
   return rows;
 }
+let detailSocialRowsPromise=null;
+function detailSocialCard(){
+  return '<section class="detail-social-profile" id="detail-social-profile"><h3>Profil social · Census 2021</h3><p class="detail-social-loading">Chargement des estimations pour les enfants et les personnes âgées…</p></section>';
+}
+async function renderDetailSocialProfile(p,name){
+  const target=document.getElementById('detail-social-profile');
+  if(!target)return;
+  if(currentHazard!=='icu'||p.unit_type!=='commune'||String(p.municipality_code||p.unit_id)!=='57081'){
+    target.innerHTML='<h3>Profil social</h3><p>Les croisements sociaux sont actuellement disponibles pour Tournai uniquement. Les autres territoires seront ajoutés à mesure que les données seront calculées.</p>';
+    return;
+  }
+  try{
+    if(!detailSocialRowsPromise){
+      detailSocialRowsPromise=fetch('data/icu_social_exposure_tournai_summary_2021.csv').then(r=>{if(!r.ok)throw Error('Fichier social indisponible');return r.text();}).then(csvObjects);
+    }
+    const rows=await detailSocialRowsPromise;
+    if(document.querySelector('#details h2')?.textContent!==name)return;
+    const row=rows.find(r=>r.unit_type==='commune'&&String(r.unit_id)==='57081');
+    if(!row)throw Error('Résultats sociaux communaux indisponibles');
+    const groups=[
+      {label:'Enfants de moins de 10 ans',population:row.children_under_10_population_2021,exposed:row.children_under_10_exposed_est,pct:row.children_under_10_exposed_pct},
+      {label:'Personnes de 65 ans et plus',population:row.older_65_plus_population_2021,exposed:row.older_65_plus_exposed_est,pct:row.older_65_plus_exposed_pct},
+      {label:'Personnes à faible niveau d’instruction',population:row.low_education_population_2021,exposed:row.low_education_exposed_est,pct:row.low_education_exposed_pct}
+    ];
+    target.innerHTML='<h3>Profil social · Census 2021</h3><p>Estimation des groupes exposés aux ICU intenses ou très intenses.</p>'+groups.map(g=>'<div class="detail-social-group"><strong>'+socialNum(g.exposed)+'</strong><div><b>'+g.label+'</b><span>'+socialFmt(g.pct)+' % du groupe exposé · '+socialNum(g.population)+' personnes dans le groupe</span></div></div>').join('')+'<p class="detail-social-note">Estimations surfaciques à partir du Census 2021 et des secteurs statistiques 2021 ; ce ne sont pas des décomptes individuels. Les résultats ne sont pas directement comparables à la population 2026 affichée au-dessus.</p>';
+  }catch(error){
+    if(document.querySelector('#details h2')?.textContent===name)target.innerHTML='<h3>Profil social</h3><p>'+error.message+'</p>';
+  }
+}
 function show(f){
   const p=f.properties||{},name=propsName(p),indicator=document.querySelector('#indicator').value,v=p[indicator];
-  document.querySelector('#details').innerHTML='<h2>'+name+'</h2><div class="detail-value">'+fmt(v)+' %</div><p>Indicateur sélectionné</p>'+detailRows(f).map(x=>'<div class="detail-row"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join('');
+  document.querySelector('#details').innerHTML='<h2>'+name+'</h2><div class="detail-value">'+fmt(v)+' %</div><p>Indicateur sélectionné</p>'+detailRows(f).map(x=>'<div class="detail-row"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>').join('')+detailSocialCard();
+  renderDetailSocialProfile(p,name);
 }
 function style(f){let p=f.properties||{},v=p[document.querySelector('#indicator').value];return{color:'#fff',weight:1,fillColor:color(v),fillOpacity:.68}}
 function draw(){
